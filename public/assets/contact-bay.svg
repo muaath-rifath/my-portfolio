@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" fill="none">
+  <defs>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#498983" stop-opacity=".65"/><stop offset="1" stop-color="#418783" stop-opacity=".06"/>
+    </linearGradient>
+    <pattern id="waves" width="97" height="16" patternUnits="userSpaceOnUse">
+      <path d="M8 4h32m6 0h9m9 8h28" stroke="#fff8d9" opacity=".55"/>
+    </pattern>
+  </defs>
+  <circle cx="300" cy="89" r="51" fill="#d66035"/>
+  <path d="M0 119 59 87 85 96 153 44 220 102 245 91 315 131 376 97 405 105 480 63V171H0Z" fill="#759d91" opacity=".65"/>
+  <path d="M116 72 153 44 191 77 162 63 167 71 148 61 134 74 139 64Z" fill="#fff9e4"/>
+  <path d="M0 86 35 115 65 110 139 152 201 122 278 163 370 125 394 132 480 83V178H0Z" fill="#397774"/>
+  <path d="M0 130Q44 129 96 157L169 175H0ZM480 114Q428 127 402 150L331 175H480Z" fill="#133f42"/>
+  <path d="M0 175H480V260H0Z" fill="url(#water)"/>
+  <path d="M0 175H480V260H0Z" fill="url(#waves)"/>
+  <path d="M261 180h69m-57 7h47m-60 8h79m-60 9h36m-27 8h26m-32 10h14" stroke="#ffe4ae" stroke-width="2"/>
+  <path d="M219 204V107M188 204H258L246 214H200Z" stroke="#183f41" stroke-width="3" fill="#183f41"/>
+  <path d="M224 115Q255 162 252 198H224Z" fill="#ffefcd"/>
+  <path d="M215 136 185 198H215Z" fill="#e88b59"/>
+  <path d="M78 50q10-5 19 3 5-11 17-10M113 25q7-4 12 2 4-7 12-6M369 56q9-5 15 2 5-10 15-8" stroke="#346c66" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,26 @@
+---
+import Footer from './Footer.astro';
+import { ClientRouter } from 'astro:transitions';
+import '../styles/site.scss';
+import '../styles/editions.scss';
+const path = Astro.url.pathname;
+const pageClasses: Record<string, string> = { '/':'home', '/experience':'edition experience', '/services':'edition ed-services', '/services/mvp-development':'edition ed-mvp', '/services/website-development':'edition ed-website', '/services/ecommerce-development':'edition ed-ecommerce', '/services/custom-software-development':'edition ed-custom', '/blogs':'edition ed-blog', '/blogs/building-erlanglabs-on-open-source':'edition ed-story', '/resume':'edition cv', '/contact':'edition ed-contact' };
+const bodyClass = pageClasses[path.replace(/\/$/, '') || '/'] ?? '';
+const section = path.split('/').filter(Boolean)[0] || 'home';
+const title = ({home:'Software Engineer',experience:'Experience',services:'Services',blogs:'Blog',resume:'Résumé',contact:'Contact'} as Record<string,string>)[section] ?? 'Portfolio';
+const description = 'Freelance developer building MVPs, websites, ecommerce stores, and custom software for clients worldwide.';
+const canonical = new URL(path, 'https://www.muaathrifath.me').href;
+const image = `https://www.muaathrifath.me/assets/share-${['home','experience','services','blogs','resume','contact'].includes(section) ? section : 'home'}.jpg`;
+---
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content={description}><title>{title} | Muaath Rifath</title><link rel="canonical" href={canonical}><meta property="og:title" content={`${title} | Muaath Rifath`}><meta property="og:description" content={description}><meta property="og:url" content={canonical}><meta property="og:type" content="website"><meta property="og:image" content={image}><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content={image}><link rel="icon" href="/favicon-white.ico?v=1">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1"><script is:inline src="/preferences.js"></script>
+<link rel="modulepreload" href={bodyClass === 'home' ? '/landscape.js' : '/editions.js'} />
+{(bodyClass === 'edition ed-services' || bodyClass === 'edition experience') && <link rel="modulepreload" href="/journey.js" />}
+<ClientRouter />
+</head>
+<body class={bodyClass} id="top">
+  <slot />
+  <Footer />
+  <script is:inline type="module" src="/site.js"></script>
+</body>
+</html>

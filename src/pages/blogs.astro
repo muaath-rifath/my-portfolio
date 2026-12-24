@@ -1,0 +1,88 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+<SiteLayout>
+  <a class="skip" href="#content">Skip to content</a>
+  <div aria-hidden="true" class="scene">
+    <canvas></canvas><canvas></canvas><canvas></canvas><canvas></canvas>
+  </div>
+  <div aria-hidden="true" class="air"></div>
+  <div aria-hidden="true" class="progress"></div>
+  <header class="mast">
+    <a aria-label="Muaath Rifath homepage" class="brand" href="/"
+      ></a
+    >
+    <nav aria-label="Primary" id="nav">
+      <a href="/">Home</a
+      ><a href="/experience">Experience</a
+      ><a href="/services">Services</a
+      ><a aria-current="page" href="/blogs">Blog</a
+      ><a href="/resume">Résumé</a
+      ><a href="/contact">Contact</a>
+    </nav>
+    <button
+      aria-label="Dark mode"
+      aria-pressed="false"
+      id="theme"
+      type="button"
+    >
+      <svg
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="1.8"
+        viewBox="0 0 24 24"
+      >
+        <path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"></path>
+        <g class="sun">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+          ></path>
+        </g>
+      </svg></button
+    ><button
+      aria-controls="nav"
+      aria-expanded="false"
+      class="menu"
+      type="button"
+    >
+      Menu
+    </button>
+  </header>
+  <main id="content">
+    <div class="opening library">
+      <header>
+        <h1>Blog</h1>
+        
+      </header>
+      <article class="binding" aria-labelledby="erlanglabs-title">
+        <p>ErlangLabs · Engineering · 13 min read</p>
+        <h2 id="erlanglabs-title">
+          <a href="/blogs/building-erlanglabs-on-open-source">
+            Building ErlangLabs on Infrastructure <em>I Can Own</em>
+          </a>
+        </h2>
+        <div class="binding-mark" aria-hidden="true">
+          <span>✳</span>
+          <svg viewBox="0 0 320 48" preserveAspectRatio="none" fill="none" stroke="currentColor">
+            <path d="M0 24H320" opacity=".35" />
+            {[6,12,20,13,7,5,10,15,9,4,3,6,4,2].map((height, i) => (
+              <path d={`M${i * 8 + 6} ${24 - height}v${height * 2}`} stroke-width="2" stroke-linecap="round" />
+            ))}
+          </svg>
+        </div>
+      </article>
+      <div class="blurb">
+        <p>
+          Nine infrastructure choices, one goal: keep control of the platform.
+          From APISIX at the front door to LiveKit workers that need no public route.
+        </p>
+        <a href="/blogs/building-erlanglabs-on-open-source">Read the article <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </main>
+  
+</SiteLayout>
