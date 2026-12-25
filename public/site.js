@@ -61,25 +61,33 @@
       inkMaskPromise = new Promise((resolve) => {
         const img = new Image();
         img.decoding = "async";
-        img.src = INK_MASK_URL;
+        let settled = false;
         const done = (ok) => {
+          if (settled) return;
+          settled = true;
           inkMaskReady = ok;
+          if (!ok) inkMaskPromise = null;
           resolve(ok);
         };
-        if (img.decode) {
-          img.decode().then(() => done(true), () => {
-            img.onload = () => done(true);
-            img.onerror = () => done(false);
-          });
-        } else {
-          img.onload = () => done(true);
-          img.onerror = () => done(false);
-        }
+        img.addEventListener("load", () => {
+          if (img.decode) img.decode().then(() => done(true), () => done(true));
+          else done(true);
+        }, { once: true });
+        img.addEventListener("error", () => done(false), { once: true });
+        img.src = INK_MASK_URL;
       });
     }
     return inkMaskPromise;
   }
   if (!still()) {
+    // Warm eagerly on idle (after load) so the first dark->light tap never stalls
+    // waiting on fetch/decode, while staying completely off the critical path.
+    const scheduleWarm = () => {
+      if ("requestIdleCallback" in window) requestIdleCallback(() => loadInkMask(), { timeout: 2500 });
+      else setTimeout(() => loadInkMask(), 200);
+    };
+    if (document.readyState === "complete") scheduleWarm();
+    else window.addEventListener("load", scheduleWarm, { once: true });
     const warmInkMask = () => loadInkMask();
     theme.addEventListener("pointerenter", warmInkMask, { once: true, passive: true });
     theme.addEventListener("focus", warmInkMask, { once: true, passive: true });
@@ -128,7 +136,9 @@
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
     const burning = !dark();
     if (!burning && !inkMaskReady) {
+      changing = true;
       const ok = await loadInkMask();
+      changing = false;
       if (!ok) {
         apply(mode);
         return;
