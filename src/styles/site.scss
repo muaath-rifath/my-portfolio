@@ -2584,6 +2584,11 @@ form #status {
   z-index: 1000;
   overflow: visible;
 }
+.inking *,
+.inking *::before,
+.inking *::after {
+  transition: none !important;
+}
 .inking::view-transition-group(root) {
   // Keep the snapshots alive until the final frame, even when geometry is unchanged on mobile.
   animation: inking-hold 30s linear paused;
@@ -2609,10 +2614,7 @@ form #status {
   // A mask lets the incoming text paint past the edge. Clip-path keeps the cut solid.
   clip-path: var(--burn-clip, circle(0px at 100% 0px));
 }
-.inking:not(.burning)::view-transition-old(root) {
-  z-index: 1;
-  clip-path: var(--wash-clip, none);
-}
 .inking:not(.burning)::view-transition-new(root) {
-  clip-path: var(--wash-new-clip, inset(100%));
+  z-index: 1;
+  clip-path: var(--wash-clip, circle(0px at 100% 0px));
 }

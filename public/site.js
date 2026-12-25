@@ -41,167 +41,286 @@
     if (changed) window.dispatchEvent(new Event("palette"));
   }
 
-  // Trace the soaked edge so the old page can be clipped on a hard line.
-  // A CSS mask lets snapshot text leak past that line and fade.
-  function washClip(soaked, w, h, scale, vw, vh, ox = 0, oy = 0) {
-    const stride = w + 1;
-    const next = new Map();
-    const add = (x1, y1, x2, y2) => {
-      const k = y1 * stride + x1;
-      const list = next.get(k);
-      if (list) list.push(x2, y2);
-      else next.set(k, [x2, y2]);
+  // Trace smooth Marching Squares iso-contours.
+  // With closeBoundary=true, pads an Infinity ring so all contours close cleanly along the viewport edges.
+  // With closeBoundary=false, extracts only the interior advancing front (never stroking viewport borders).
+  function traceContours(field, cols, rows, level, vw, vh, ox, oy, sxScale, syScale, closeBoundary) {
+    const dx = vw / (cols - 1);
+    const dy = vh / (rows - 1);
+    const pCols = cols + 2;
+    const pRows = rows + 2;
+    const val = (i, j) =>
+      i === 0 || i === pCols - 1 || j === 0 || j === pRows - 1
+        ? Infinity
+        : field[(j - 1) * cols + (i - 1)];
+    const px = (i) => ox + Math.max(0, Math.min(cols - 1, i - 1)) * dx * sxScale;
+    const py = (j) => oy + Math.max(0, Math.min(rows - 1, j - 1)) * dy * syScale;
+
+    const pts = new Map();
+    const adj = new Map();
+    const link = (k1, x1, y1, k2, x2, y2) => {
+      if (!pts.has(k1)) pts.set(k1, [x1, y1]);
+      if (!pts.has(k2)) pts.set(k2, [x2, y2]);
+      let a = adj.get(k1);
+      if (a) a.push(k2);
+      else adj.set(k1, [k2]);
+      let b = adj.get(k2);
+      if (b) b.push(k1);
+      else adj.set(k2, [k1]);
     };
-    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && soaked[y * w + x];
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (!on(x, y)) continue;
-        if (!on(x, y - 1)) add(x, y, x + 1, y);
-        if (!on(x + 1, y)) add(x + 1, y, x + 1, y + 1);
-        if (!on(x, y + 1)) add(x + 1, y + 1, x, y + 1);
-        if (!on(x - 1, y)) add(x, y + 1, x, y);
+    const interp = (va, vb, a, b) => {
+      if (!Number.isFinite(va)) return b;
+      if (!Number.isFinite(vb)) return a;
+      const denom = vb - va;
+      const f = Math.abs(denom) < 1e-6 ? 0.5 : Math.max(0, Math.min(1, (level - va) / denom));
+      return a + (b - a) * f;
+    };
+
+    const iMin = closeBoundary ? 0 : 1;
+    const iMax = closeBoundary ? pCols - 2 : cols - 1;
+    const jMin = closeBoundary ? 0 : 1;
+    const jMax = closeBoundary ? pRows - 2 : rows - 1;
+    const edgeTable = [
+      null, [[3, 2]], [[2, 1]], [[3, 1]],
+      [[0, 1]], null, [[0, 2]], [[0, 3]],
+      [[0, 3]], [[0, 2]], null, [[0, 1]],
+      [[3, 1]], [[2, 1]], [[3, 2]], null,
+    ];
+
+    for (let j = jMin; j <= jMax; j++) {
+      const y0 = py(j), y1 = py(j + 1);
+      for (let i = iMin; i <= iMax; i++) {
+        const v0 = val(i, j);
+        const v1 = val(i + 1, j);
+        const v2 = val(i + 1, j + 1);
+        const v3 = val(i, j + 1);
+        const mask =
+          (v0 <= level ? 8 : 0) |
+          (v1 <= level ? 4 : 0) |
+          (v2 <= level ? 2 : 0) |
+          (v3 <= level ? 1 : 0);
+        if (mask === 0 || mask === 15) continue;
+
+        let pairs = edgeTable[mask];
+        if (!pairs) {
+          const avg =
+            Number.isFinite(v0) && Number.isFinite(v1) && Number.isFinite(v2) && Number.isFinite(v3)
+              ? (v0 + v1 + v2 + v3) * 0.25 <= level
+              : false;
+          pairs = mask === 5
+            ? (avg ? [[0, 1], [3, 2]] : [[0, 3], [2, 1]])
+            : (avg ? [[0, 3], [2, 1]] : [[0, 1], [3, 2]]);
+        }
+
+        const x0 = px(i), x1 = px(i + 1);
+        const edgeInfo = (e) => {
+          if (e === 0) return [(j * pCols + i) * 2, interp(v0, v1, x0, x1), y0];
+          if (e === 1) return [(j * pCols + i + 1) * 2 + 1, x1, interp(v1, v2, y0, y1)];
+          if (e === 2) return [((j + 1) * pCols + i) * 2, interp(v3, v2, x0, x1), y1];
+          return [(j * pCols + i) * 2 + 1, x0, interp(v0, v3, y0, y1)];
+        };
+        for (const [ea, eb] of pairs) {
+          const [k1, ax, ay] = edgeInfo(ea);
+          const [k2, bx, by] = edgeInfo(eb);
+          link(k1, ax, ay, k2, bx, by);
+        }
       }
     }
-    let d = "M0 0H" + vw + "V" + vh + "H0Z";
-    let loops = "";
-    for (const start of next.keys()) {
-      const pending = next.get(start);
-      while (pending.length) {
-        const sx = start % stride;
-        const sy = (start - sx) / stride;
-        const loop = [];
-        let x = sx, y = sy, guard = 0;
-        while (guard++ < w * h * 4) {
-          loop.push(ox + x / scale, oy + y / scale);
-          const opts = next.get(y * stride + x);
-          if (!opts || !opts.length) break;
-          y = opts.pop();
-          x = opts.pop();
-          if (x === sx && y === sy) break;
+
+    const popEdge = (u, v) => {
+      const list = adj.get(u);
+      const idx = list.indexOf(v);
+      if (idx !== -1) list.splice(idx, 1);
+    };
+    const takeNext = (u) => {
+      const list = adj.get(u);
+      if (!list || !list.length) return undefined;
+      const v = list.pop();
+      popEdge(v, u);
+      return v;
+    };
+    const formatChain = (keys, closed) => {
+      let out = "";
+      let lastX = NaN, lastY = NaN;
+      for (const k of keys) {
+        const [x, y] = pts.get(k);
+        if (Math.abs(x - lastX) < 0.05 && Math.abs(y - lastY) < 0.05) continue;
+        out += (out ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+        lastX = x;
+        lastY = y;
+      }
+      if (!out) return "";
+      return closed ? out + "Z" : out;
+    };
+
+    let d = "";
+    if (!closeBoundary) {
+      for (const start of adj.keys()) {
+        while (adj.get(start).length === 1) {
+          const chain = [start];
+          let cur = start;
+          while (true) {
+            const nxt = takeNext(cur);
+            if (nxt === undefined) break;
+            chain.push(nxt);
+            cur = nxt;
+          }
+          if (chain.length >= 2) d += formatChain(chain, false);
         }
-        if (loop.length < 6) continue;
-        const slim = [];
-        const count = loop.length / 2;
-        for (let i = 0; i < count; i++) {
-          const ax = loop[((i - 1 + count) % count) * 2], ay = loop[((i - 1 + count) % count) * 2 + 1];
-          const bx = loop[i * 2], by = loop[i * 2 + 1];
-          const cx = loop[((i + 1) % count) * 2], cy = loop[((i + 1) % count) * 2 + 1];
-          if (Math.abs((bx - ax) * (cy - by) - (by - ay) * (cx - bx)) > 0.01) slim.push(bx.toFixed(1), by.toFixed(1));
-        }
-        const pts = slim.length >= 6 ? slim : loop.map((n) => n.toFixed(1));
-        let loopPath = "M" + pts[0] + " " + pts[1];
-        for (let i = 2; i < pts.length; i += 2) loopPath += "L" + pts[i] + " " + pts[i + 1];
-        loopPath += "Z";
-        d += loopPath;
-        loops += loopPath;
       }
     }
-    return {
-      old: 'path(evenodd,"' + d + '")',
-      neu: loops ? 'path(evenodd,"' + loops + '")' : "inset(100%)",
-      loops,
-    };
+    for (const start of adj.keys()) {
+      while (adj.get(start).length) {
+        const chain = [start];
+        let cur = takeNext(start);
+        while (cur !== undefined && cur !== start) {
+          chain.push(cur);
+          cur = takeNext(cur);
+        }
+        if (chain.length >= 3) d += formatChain(chain, true);
+      }
+    }
+    return d;
   }
 
-  function dilate(src, w, h) {
-    const out = new Uint8Array(src.length);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (!src[y * w + x]) continue;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = x + dx, ny = y + dy;
-            if (nx >= 0 && ny >= 0 && nx < w && ny < h) out[ny * w + nx] = 1;
+  // Smooth organic ink-wash reveal using Marching Squares on a low-res capillary arrival grid.
+  function paperWash(x, y, rim, getBox) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const washOuter = document.createElementNS(svgNS, "path");
+    washOuter.setAttribute("fill", "none");
+    washOuter.setAttribute("stroke", "#071c1e");
+    washOuter.setAttribute("stroke-opacity", "0.2");
+    washOuter.setAttribute("stroke-linejoin", "round");
+    washOuter.setAttribute("stroke-linecap", "round");
+    const washMid = document.createElementNS(svgNS, "path");
+    washMid.setAttribute("fill", "none");
+    washMid.setAttribute("stroke", "#071c1e");
+    washMid.setAttribute("stroke-opacity", "0.5");
+    washMid.setAttribute("stroke-linejoin", "round");
+    washMid.setAttribute("stroke-linecap", "round");
+    const washEdge = document.createElementNS(svgNS, "path");
+    washEdge.setAttribute("fill", "none");
+    washEdge.setAttribute("stroke", "#071c1e");
+    washEdge.setAttribute("stroke-opacity", "0.92");
+    washEdge.setAttribute("stroke-linejoin", "round");
+    washEdge.setAttribute("stroke-linecap", "round");
+    rim.append(washOuter, washMid, washEdge);
+
+    const viewportWidth = innerWidth, viewportHeight = innerHeight;
+    const maxDim = viewportWidth <= 760 ? 78 : 112;
+    const ratio = maxDim / Math.max(viewportWidth, viewportHeight);
+    const cols = Math.max(24, Math.ceil(viewportWidth * ratio)) + 1;
+    const rows = Math.max(24, Math.ceil(viewportHeight * ratio)) + 1;
+    const dx = viewportWidth / (cols - 1);
+    const dy = viewportHeight / (rows - 1);
+    const count = cols * rows;
+    const size = Math.min(viewportWidth, viewportHeight);
+    const grain = new Float32Array(count);
+    for (const span of [size / 4.5, size / 11, size / 26]) {
+      const gxCount = Math.ceil(viewportWidth / span) + 2;
+      const gyCount = Math.ceil(viewportHeight / span) + 2;
+      const grid = Float32Array.from({ length: gxCount * gyCount }, () => Math.random() - 0.5);
+      for (let j = 0; j < rows; j++) {
+        const py = (j * dy) / span;
+        const j0 = Math.floor(py), v = py - j0;
+        const sv = v * v * (3 - 2 * v);
+        for (let i = 0; i < cols; i++) {
+          const px = (i * dx) / span;
+          const i0 = Math.floor(px), u = px - i0;
+          const su = u * u * (3 - 2 * u);
+          const k = j0 * gxCount + i0;
+          grain[j * cols + i] +=
+            span *
+            0.52 *
+            ((1 - sv) * ((1 - su) * grid[k] + su * grid[k + 1]) +
+              sv * ((1 - su) * grid[k + gxCount] + su * grid[k + gxCount + 1]));
+        }
+      }
+    }
+
+    const arrival = new Float64Array(count).fill(Infinity);
+    const cost = Float32Array.from(grain, (g) => Math.exp((11 * g) / size + Math.random() * 0.16));
+    const sx = Math.max(0, Math.min(cols - 1, Math.round(x / dx)));
+    const sy = Math.max(0, Math.min(rows - 1, Math.round(y / dy)));
+    const source = sy * cols + sx;
+    arrival[source] = 0;
+    const heapD = [0], heapI = [source];
+    const stepH = dx, stepV = dy, stepD = Math.hypot(dx, dy);
+    while (heapI.length) {
+      const d = heapD[0], k = heapI[0];
+      const lastD = heapD.pop(), lastI = heapI.pop();
+      if (heapI.length) {
+        heapD[0] = lastD;
+        heapI[0] = lastI;
+        let p = 0;
+        while (true) {
+          const l = p * 2 + 1, r = l + 1;
+          let m = p;
+          if (l < heapI.length && heapD[l] < heapD[m]) m = l;
+          if (r < heapI.length && heapD[r] < heapD[m]) m = r;
+          if (m === p) break;
+          [heapD[p], heapD[m]] = [heapD[m], heapD[p]];
+          [heapI[p], heapI[m]] = [heapI[m], heapI[p]];
+          p = m;
+        }
+      }
+      if (d > arrival[k]) continue;
+      const cx = k % cols, cy = (k - cx) / cols;
+      for (let oy = -1; oy <= 1; oy++) {
+        const ny = cy + oy;
+        if (ny < 0 || ny >= rows) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          if (!ox && !oy) continue;
+          const nx = cx + ox;
+          if (nx < 0 || nx >= cols) continue;
+          const nk = ny * cols + nx;
+          const step = ox && oy ? stepD : ox ? stepH : stepV;
+          const nd = d + step * cost[nk];
+          if (nd < arrival[nk]) {
+            arrival[nk] = nd;
+            let c = heapI.length;
+            heapD.push(nd);
+            heapI.push(nk);
+            while (c > 0) {
+              const p = (c - 1) >> 1;
+              if (heapD[p] <= heapD[c]) break;
+              [heapD[p], heapD[c]] = [heapD[c], heapD[p]];
+              [heapI[p], heapI[c]] = [heapI[c], heapI[p]];
+              c = p;
+            }
           }
         }
       }
     }
-    return out;
-  }
+    let maxArrival = 0;
+    for (let i = 0; i < count; i++) if (arrival[i] > maxArrival) maxArrival = arrival[i];
+    root.style.setProperty("--wash-clip", "circle(0px at " + x + "px " + y + "px)");
 
-  // Each patch of paper absorbs the wash at a different time. The clip stays
-  // fully opaque until a pixel is soaked, so the ink front never fades through.
-  function paperWash(x, y, rim, getBox) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const blotEl = document.createElementNS(svgNS, "path");
-    blotEl.setAttribute("fill", "#071c1e");
-    blotEl.setAttribute("fill-rule", "evenodd");
-    const edgeEl = document.createElementNS(svgNS, "path");
-    edgeEl.setAttribute("fill", "none");
-    edgeEl.setAttribute("stroke", "#071c1e");
-    edgeEl.setAttribute("stroke-width", "7");
-    edgeEl.setAttribute("stroke-linejoin", "round");
-    edgeEl.setAttribute("stroke-linecap", "round");
-    rim.append(blotEl, edgeEl);
-
-    const viewportWidth = innerWidth, viewportHeight = innerHeight;
-    const maxDim = viewportWidth <= 760 ? 360 : 640;
-    const scale = Math.min(Math.max(devicePixelRatio || 1, 1), 1.5, maxDim / Math.max(viewportWidth, viewportHeight));
-    const w = Math.ceil(viewportWidth * scale);
-    const h = Math.ceil(viewportHeight * scale);
-    const soaked = new Uint8Array(w * h);
-    const bandMask = new Uint8Array(w * h);
-    const arrival = new Float32Array(w * h).fill(Infinity);
-    const size = Math.min(w, h);
-    const grain = new Float32Array(w * h);
-    for (const span of [size / 5, size / 13, size / 36, 3]) {
-      const stride = Math.ceil(w / span) + 1;
-      const grid = Float32Array.from({ length: stride * (Math.ceil(h / span) + 1) }, () => Math.random() - 0.5);
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-        const a = i / span, b = j / span, k = Math.floor(a) + stride * Math.floor(b);
-        const u = a % 1, v = b % 1;
-        grain[j * w + i] += span * 0.56 * ((1 - v) * ((1 - u) * grid[k] + u * grid[k + 1]) + v * ((1 - u) * grid[k + stride] + u * grid[k + stride + 1]));
-      }
-    }
-    // Each pixel must be reached by a wet neighbour before it can absorb ink.
-    const source = Math.max(0, Math.min(h - 1, Math.floor(y * scale))) * w +
-      Math.max(0, Math.min(w - 1, Math.floor(x * scale)));
-    const cost = Float32Array.from(grain, g => Math.exp(15 * g / size + Math.random() * 0.45));
-    const buckets = [[source]];
-    arrival[source] = 0;
-    let last = 0;
-    for (let time = 0; time < buckets.length; time++) {
-      if (!buckets[time]) continue;
-      for (const k of buckets[time]) {
-        if (arrival[k] !== time) continue;
-        last = time;
-        const col = k % w;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const n = k + dy * w + dx;
-          if (col + dx < 0 || col + dx >= w || n < 0 || n >= arrival.length || arrival[n] <= time) continue;
-          const next = time + Math.max(1, Math.round(cost[n] * (dx && dy ? 14 : 10)));
-          if (next >= arrival[n]) continue;
-          arrival[n] = next;
-          (buckets[next] ??= []).push(n);
-        }
-      }
-    }
-    const publish = () => {
+    return (t) => {
       const [ox, oy, rw, rh] = getBox();
-      const hole = washClip(soaked, w, h, scale, rw, rh, ox, oy);
-      // Let the incoming page run a pixel under the old sheet so the clip fringe stays covered.
-      const cover = washClip(dilate(soaked, w, h), w, h, scale, rw, rh, ox, oy);
-      root.style.setProperty("--wash-clip", hole.old);
-      root.style.setProperty("--wash-new-clip", cover.neu);
-    };
-    publish();
-    // Arrival steps are about a dozen units per pixel, so this keeps a solid
-    // ink rim along the advancing front.
-    const band = 15 * 12;
-    return t => {
-      const time = (last + size * 1.2) * t;
-      for (let i = 0; i < arrival.length; i++) {
-        const age = time - arrival[i];
-        soaked[i] = age >= 0 ? 1 : 0;
-        bandMask[i] = age > -band * 0.28 && age < band ? 1 : 0;
+      if (t <= 0) {
+        root.style.setProperty("--wash-clip", "circle(0px at " + (x + ox) + "px " + (y + oy) + "px)");
+        for (const p of [washOuter, washMid, washEdge]) p.removeAttribute("d");
+        return;
       }
-      publish();
-      const rimEdge = washClip(soaked, w, h, scale, viewportWidth, viewportHeight, 0, 0);
-      const blot = washClip(bandMask, w, h, scale, viewportWidth, viewportHeight, 0, 0);
-      if (blot.loops) blotEl.setAttribute("d", blot.loops);
-      else blotEl.removeAttribute("d");
-      if (rimEdge.loops) edgeEl.setAttribute("d", rimEdge.loops);
-      else edgeEl.removeAttribute("d");
+      const level = (maxArrival + 1) * (t ** 1.06);
+      const sxScale = rw / viewportWidth;
+      const syScale = rh / viewportHeight;
+      const clipPath = traceContours(arrival, cols, rows, level, viewportWidth, viewportHeight, ox, oy, sxScale, syScale, true);
+      root.style.setProperty("--wash-clip", clipPath ? 'path(evenodd,"' + clipPath + '")' : "circle(0px at " + (x + ox) + "px " + (y + oy) + "px)");
+
+      const edgePath = traceContours(arrival, cols, rows, level, viewportWidth, viewportHeight, 0, 0, 1, 1, false);
+      const widthScale = Math.min(1, t * 7) * (1 - Math.max(0, (t - 0.88) / 0.12));
+      if (edgePath && widthScale > 0.02) {
+        washOuter.setAttribute("d", edgePath);
+        washMid.setAttribute("d", edgePath);
+        washEdge.setAttribute("d", edgePath);
+        washOuter.setAttribute("stroke-width", (22 * widthScale).toFixed(2));
+        washMid.setAttribute("stroke-width", (12 * widthScale).toFixed(2));
+        washEdge.setAttribute("stroke-width", (5.5 * widthScale).toFixed(2));
+      } else {
+        for (const p of [washOuter, washMid, washEdge]) p.removeAttribute("d");
+      }
     };
   }
 
@@ -306,17 +425,12 @@
     let transition;
     let applied = false;
     changing = true;
-    // Snapshot holes otherwise show the incoming page. Hold the outgoing paper
-    // behind the transition until the reveal finishes.
-    const heldPaper = getComputedStyle(document.body).backgroundColor;
-    root.style.backgroundColor = heldPaper;
     try {
       root.classList.add("inking");
       root.classList.toggle("burning", burning);
       transition = document.startViewTransition(() => {
         apply(mode);
         applied = true;
-        root.style.backgroundColor = heldPaper;
         document.body.append(rim);
       });
       await transition.ready;
@@ -332,9 +446,10 @@
       rootWidth = rw;
       rootHeight = rh;
       if (burning) root.style.setProperty("--burn-clip", "circle(0px at " + (x + boxOffsetX) + "px " + (y + boxOffsetY) + "px)");
+      else root.style.setProperty("--wash-clip", "circle(0px at " + (x + boxOffsetX) + "px " + (y + boxOffsetY) + "px)");
       let start;
       let rafId = 0;
-      const duration = burning ? 1320 : 1450;
+      const duration = burning ? 1320 : 1200;
       await new Promise((resolve) => {
         const abort = () => {
           cancelAnimationFrame(rafId);
@@ -368,10 +483,8 @@
       transition?.skipTransition();
       rim.remove();
       root.classList.remove("inking", "burning");
-      root.style.removeProperty("background-color");
       root.style.removeProperty("--burn-clip");
       root.style.removeProperty("--wash-clip");
-      root.style.removeProperty("--wash-new-clip");
       changing = false;
       if (!applied) apply(mode);
       syncTheme();
@@ -457,7 +570,22 @@
 
   let page;
   const persist = "data-astro-transition-persist";
+  const modules = new Map();
+  function preload(path) {
+    if (!modules.has(path)) {
+      const promise = import(path).then((mod) => {
+        modules.set(path, mod);
+        return mod;
+      });
+      modules.set(path, promise);
+    }
+    return modules.get(path);
+  }
   mast.setAttribute(persist, "mast");
+  document.addEventListener("astro:before-preparation", ({ to }) => {
+    const path = new URL(to, location.href).pathname.replace(/\/$/, "") || "/";
+    preload(path === "/" ? "./landscape.js" : "./editions.js");
+  });
   document.addEventListener("astro:before-swap", ({ newDocument }) => {
     page.abort();
     menuState(false);
@@ -477,11 +605,18 @@
   function mountPage() {
     page = new AbortController();
     const { signal } = page;
-    const load = (module) => module.then(({ default: mount }) => {
-      if (!signal.aborted) mount(signal);
-    });
-    load(document.body.classList.contains("home") ? import("./landscape.js") : import("./editions.js"));
-    if ($("[data-journey]")) load(import("./journey.js"));
+    const load = (path) => {
+      const entry = preload(path);
+      if (entry && typeof entry.then !== "function") {
+        if (!signal.aborted) entry.default(signal);
+      } else {
+        entry.then((mod) => {
+          if (!signal.aborted) mod.default(signal);
+        });
+      }
+    };
+    load(document.body.classList.contains("home") ? "./landscape.js" : "./editions.js");
+    if ($("[data-journey]")) load("./journey.js");
     if ($("#inquiry")) mountContact(signal);
     mountScroll(signal);
   }
