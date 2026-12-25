@@ -3,17 +3,208 @@ import Footer from './Footer.astro';
 import { ClientRouter } from 'astro:transitions';
 import '../styles/site.scss';
 import '../styles/editions.scss';
-const path = Astro.url.pathname;
-const pageClasses: Record<string, string> = { '/':'home', '/experience':'edition experience', '/services':'edition ed-services', '/services/mvp-development':'edition ed-mvp', '/services/website-development':'edition ed-website', '/services/ecommerce-development':'edition ed-ecommerce', '/services/custom-software-development':'edition ed-custom', '/blogs':'edition ed-blog', '/blogs/building-erlanglabs-on-open-source':'edition ed-story', '/resume':'edition cv', '/contact':'edition ed-contact' };
-const bodyClass = pageClasses[path.replace(/\/$/, '') || '/'] ?? '';
-const section = path.split('/').filter(Boolean)[0] || 'home';
-const title = ({home:'Software Engineer',experience:'Experience',services:'Services',blogs:'Blog',resume:'Résumé',contact:'Contact'} as Record<string,string>)[section] ?? 'Portfolio';
-const description = 'Freelance developer building MVPs, websites, ecommerce stores, and custom software for clients worldwide.';
-const canonical = new URL(path, 'https://www.muaathrifath.me').href;
-const image = `https://www.muaathrifath.me/assets/share-${['home','experience','services','blogs','resume','contact'].includes(section) ? section : 'home'}.jpg`;
+
+const SITE = 'https://muaathrifath.me';
+const normalizedPath = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+type PageMeta = {
+  bodyClass: string;
+  title: string;
+  description: string;
+  image: string;
+  imageAlt: string;
+  type?: 'website' | 'article';
+  breadcrumb?: [string, string][];
+  serviceName?: string;
+};
+
+const PAGES: Record<string, PageMeta> = {
+  '/': {
+    bodyClass: 'home',
+    title: 'Mohamed Muaath Rifath — Full-Stack Software Engineer',
+    description: 'Freelance full-stack developer building web applications, MVPs, websites, ecommerce stores, and backend services for founders worldwide.',
+    image: '/assets/share-home.jpg',
+    imageAlt: 'Mohamed Muaath Rifath — Freelance Developer building MVPs, websites, ecommerce, and custom software.',
+  },
+  '/experience': {
+    bodyClass: 'edition experience',
+    title: 'Experience & Selected Work | Muaath Rifath',
+    description: 'Roles, open-source projects, AI voice agents, backend systems, and certifications from full-stack software engineer Muaath Rifath.',
+    image: '/assets/share-experience.jpg',
+    imageAlt: 'Experience and selected work by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Experience', '/experience']],
+  },
+  '/services': {
+    bodyClass: 'edition ed-services',
+    title: 'Development Services | Muaath Rifath',
+    description: 'Freelance MVP development, business websites, ecommerce stores, custom software, and API integrations for clients worldwide.',
+    image: '/assets/share-services.jpg',
+    imageAlt: 'Your idea, built — MVPs, business websites, ecommerce, and custom software by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Services', '/services']],
+  },
+  '/services/mvp-development': {
+    bodyClass: 'edition ed-mvp',
+    title: 'MVP Development for Startups | Muaath Rifath',
+    description: 'Go from product idea to a launched first release. Scoped, built, and shipped for startup founders testing real workflows.',
+    image: '/assets/share-mvp-development.jpg',
+    imageAlt: 'MVP Development service by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Services', '/services'], ['MVP Development', '/services/mvp-development']],
+    serviceName: 'MVP Development',
+  },
+  '/services/website-development': {
+    bodyClass: 'edition ed-website',
+    title: 'Website Development | Muaath Rifath',
+    description: 'Fast, responsive business websites and landing pages with clear structure, technical SEO foundations, and editable content.',
+    image: '/assets/share-website-development.jpg',
+    imageAlt: 'Website Development service by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Website Development', '/services/website-development']],
+    serviceName: 'Website Development',
+  },
+  '/services/ecommerce-development': {
+    bodyClass: 'edition ed-ecommerce',
+    title: 'Ecommerce Development | Muaath Rifath',
+    description: 'Online stores built with product catalogs, cart and checkout flows, payment integrations, and order management.',
+    image: '/assets/share-ecommerce-development.jpg',
+    imageAlt: 'Ecommerce Development service by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Ecommerce Development', '/services/ecommerce-development']],
+    serviceName: 'Ecommerce Development',
+  },
+  '/services/custom-software-development': {
+    bodyClass: 'edition ed-custom',
+    title: 'Custom Software & Integrations | Muaath Rifath',
+    description: 'Internal tools, dashboards, backend APIs, workflow automation, third-party integrations, and AI features tailored to your business.',
+    image: '/assets/share-custom-software-development.jpg',
+    imageAlt: 'Custom Software & Integrations service by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Custom Software', '/services/custom-software-development']],
+    serviceName: 'Custom Software & Integrations',
+  },
+  '/blogs': {
+    bodyClass: 'edition ed-blog',
+    title: 'Blog | Muaath Rifath',
+    description: 'Engineering notes on software architecture, self-hosted infrastructure, backend systems, and building products in production.',
+    image: '/assets/share-blogs.jpg',
+    imageAlt: 'Engineering blog by Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Blog', '/blogs']],
+  },
+  '/blogs/building-erlanglabs-on-open-source': {
+    bodyClass: 'edition ed-story',
+    title: 'Building ErlangLabs on Infrastructure I Can Own | Muaath Rifath',
+    description: 'Nine infrastructure choices, one goal: keep control of the platform. From APISIX at the front door to LiveKit workers that need no public route.',
+    image: '/assets/share-building-erlanglabs-on-open-source.jpg',
+    imageAlt: 'Building ErlangLabs on Infrastructure I Can Own — Engineering article by Muaath Rifath.',
+    type: 'article',
+    breadcrumb: [['Home', '/'], ['Blog', '/blogs'], ['Building ErlangLabs on Infrastructure I Can Own', '/blogs/building-erlanglabs-on-open-source']],
+  },
+  '/resume': {
+    bodyClass: 'edition cv',
+    title: 'Résumé | Muaath Rifath',
+    description: 'Full-stack software engineer résumé covering experience, skills, selected projects, education, and certifications.',
+    image: '/assets/share-resume.jpg',
+    imageAlt: 'Résumé of Mohamed Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Résumé', '/resume']],
+  },
+  '/contact': {
+    bodyClass: 'edition ed-contact',
+    title: 'Contact | Muaath Rifath',
+    description: 'Get in touch with Muaath Rifath to discuss an MVP, website, ecommerce store, custom software project, or technical challenge.',
+    image: '/assets/share-contact.jpg',
+    imageAlt: 'Contact Muaath Rifath.',
+    breadcrumb: [['Home', '/'], ['Contact', '/contact']],
+  },
+};
+
+const meta: PageMeta = PAGES[normalizedPath] ?? {
+  bodyClass: '',
+  title: 'Portfolio | Muaath Rifath',
+  description: 'Freelance developer building MVPs, websites, ecommerce stores, and custom software for clients worldwide.',
+  image: '/assets/share-home.jpg',
+  imageAlt: 'Mohamed Muaath Rifath — Freelance Developer.',
+};
+
+const { bodyClass, title, description, imageAlt, type = 'website', breadcrumb, serviceName } = meta;
+const canonical = new URL(normalizedPath, SITE).href;
+const ogImage = new URL(meta.image, SITE).href;
+
+const person = {
+  '@type': 'Person',
+  '@id': `${SITE}/#person`,
+  name: 'Mohamed Muaath Rifath',
+  alternateName: 'Muaath Rifath',
+  url: `${SITE}/`,
+  email: 'mailto:hello@muaathrifath.me',
+  jobTitle: 'Full-Stack Software Engineer',
+  sameAs: [
+    'https://github.com/muaath-rifath',
+    'https://linkedin.com/in/muaath-rifath',
+    'https://x.com/MuaathRifath',
+    'https://www.youtube.com/@muaathrifath',
+  ],
+};
+
+const graph: Record<string, unknown>[] = [];
+if (normalizedPath === '/') {
+  graph.push(person, {
+    '@type': 'WebSite',
+    '@id': `${SITE}/#website`,
+    url: `${SITE}/`,
+    name: 'Muaath Rifath',
+    description,
+    publisher: { '@id': `${SITE}/#person` },
+    inLanguage: 'en',
+  });
+}
+if (type === 'article') {
+  graph.push({
+    '@type': 'BlogPosting',
+    headline: 'Building ErlangLabs on Infrastructure I Can Own',
+    description,
+    image: ogImage,
+    url: canonical,
+    mainEntityOfPage: canonical,
+    author: { '@type': 'Person', name: 'Mohamed Muaath Rifath', url: `${SITE}/` },
+    publisher: { '@type': 'Person', name: 'Mohamed Muaath Rifath', url: `${SITE}/` },
+    inLanguage: 'en',
+  });
+}
+if (serviceName) {
+  graph.push({
+    '@type': 'Service',
+    name: serviceName,
+    description,
+    url: canonical,
+    provider: person,
+    areaServed: 'Worldwide',
+  });
+}
+if (breadcrumb?.length) {
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumb.map(([name, href], idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name,
+      item: new URL(href, SITE).href,
+    })),
+  });
+}
+const jsonLd = graph.length ? JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }) : '';
 ---
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content={description}><title>{title} | Muaath Rifath</title><link rel="canonical" href={canonical}><meta property="og:title" content={`${title} | Muaath Rifath`}><meta property="og:description" content={description}><meta property="og:url" content={canonical}><meta property="og:type" content="website"><meta property="og:image" content={image}><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content={image}><link rel="icon" href="/favicon-white.ico?v=1">
-<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1"><script is:inline src="/preferences.js"></script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><meta name="description" content={description}><meta name="author" content="Mohamed Muaath Rifath"><meta name="robots" content="index, follow"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7efdc"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#061e24"><link rel="canonical" href={canonical}><meta property="og:site_name" content="Muaath Rifath"><meta property="og:locale" content="en_US"><meta property="og:type" content={type}><meta property="og:title" content={title}><meta property="og:description" content={description}><meta property="og:url" content={canonical}><meta property="og:image" content={ogImage}><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content={imageAlt}>{type === 'article' && <meta property="article:author" content="Mohamed Muaath Rifath" />}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:creator" content="@MuaathRifath"><meta name="twitter:title" content={title}><meta name="twitter:description" content={description}><meta name="twitter:image" content={ogImage}><meta name="twitter:image:alt" content={imageAlt}>{jsonLd && <script type="application/ld+json" set:html={jsonLd} />}<link rel="icon" href="/favicon-white.ico?v=1">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1"><script is:inline>(() => {
+  const params = new URLSearchParams(location.search);
+  const read = (key) => {
+    if (location.protocol === "file:" && params.has(key)) return params.get(key);
+    try { return localStorage.getItem("portfolio-" + key); } catch { return null; }
+  };
+  const choice = read("theme"), motion = read("motion");
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const root = document.documentElement;
+  root.dataset.mode = ["light", "dark"].includes(choice) ? choice : "device";
+  window.pondActive = (mode) => mode === "device" ? system.matches : mode === "dark";
+  root.classList.toggle("dark", window.pondActive(root.dataset.mode));
+  root.classList.toggle("still", motion ? motion === "off" : reduced.matches);
+})();</script>
 <link rel="modulepreload" href={bodyClass === 'home' ? '/landscape.js' : '/editions.js'} />
 {(bodyClass === 'edition ed-services' || bodyClass === 'edition experience') && <link rel="modulepreload" href="/journey.js" />}
 <ClientRouter />

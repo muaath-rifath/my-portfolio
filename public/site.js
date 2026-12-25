@@ -80,8 +80,10 @@
     return inkMaskPromise;
   }
   if (!still()) {
-    if ("requestIdleCallback" in window) requestIdleCallback(() => loadInkMask());
-    else setTimeout(() => loadInkMask(), 200);
+    const warmInkMask = () => loadInkMask();
+    theme.addEventListener("pointerenter", warmInkMask, { once: true, passive: true });
+    theme.addEventListener("focus", warmInkMask, { once: true, passive: true });
+    theme.addEventListener("touchstart", warmInkMask, { once: true, passive: true });
   }
 
   // Single-layer ink-drop reveal on ::view-transition-new(root) using the sprite mask.

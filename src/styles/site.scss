@@ -996,6 +996,9 @@ html.dark .end { background: var(--shade); }
   font-weight: 700;
   margin-bottom: 9px;
 }
+:root:not(.dark) .home-tool-rows dt {
+  color: #a22f18;
+}
 .home-tool-rows dd {
   font: clamp(22px, 2vw, 35px)/1.18 Display;
   letter-spacing: -0.025em;

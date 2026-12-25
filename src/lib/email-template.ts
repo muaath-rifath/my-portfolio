@@ -1,4 +1,4 @@
-const siteUrl = 'https://www.muaathrifath.me';
+const siteUrl = 'https://muaathrifath.me';
 
 type ContactEmail = {
   name: string;
