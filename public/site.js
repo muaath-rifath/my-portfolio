@@ -41,286 +41,82 @@
     if (changed) window.dispatchEvent(new Event("palette"));
   }
 
-  // Trace smooth Marching Squares iso-contours.
-  // With closeBoundary=true, pads an Infinity ring so all contours close cleanly along the viewport edges.
-  // With closeBoundary=false, extracts only the interior advancing front (never stroking viewport borders).
-  function traceContours(field, cols, rows, level, vw, vh, ox, oy, sxScale, syScale, closeBoundary) {
-    const dx = vw / (cols - 1);
-    const dy = vh / (rows - 1);
-    const pCols = cols + 2;
-    const pRows = rows + 2;
-    const val = (i, j) =>
-      i === 0 || i === pCols - 1 || j === 0 || j === pRows - 1
-        ? Infinity
-        : field[(j - 1) * cols + (i - 1)];
-    const px = (i) => ox + Math.max(0, Math.min(cols - 1, i - 1)) * dx * sxScale;
-    const py = (j) => oy + Math.max(0, Math.min(rows - 1, j - 1)) * dy * syScale;
-
-    const pts = new Map();
-    const adj = new Map();
-    const link = (k1, x1, y1, k2, x2, y2) => {
-      if (!pts.has(k1)) pts.set(k1, [x1, y1]);
-      if (!pts.has(k2)) pts.set(k2, [x2, y2]);
-      let a = adj.get(k1);
-      if (a) a.push(k2);
-      else adj.set(k1, [k2]);
-      let b = adj.get(k2);
-      if (b) b.push(k1);
-      else adj.set(k2, [k1]);
-    };
-    const interp = (va, vb, a, b) => {
-      if (!Number.isFinite(va)) return b;
-      if (!Number.isFinite(vb)) return a;
-      const denom = vb - va;
-      const f = Math.abs(denom) < 1e-6 ? 0.5 : Math.max(0, Math.min(1, (level - va) / denom));
-      return a + (b - a) * f;
-    };
-
-    const iMin = closeBoundary ? 0 : 1;
-    const iMax = closeBoundary ? pCols - 2 : cols - 1;
-    const jMin = closeBoundary ? 0 : 1;
-    const jMax = closeBoundary ? pRows - 2 : rows - 1;
-    const edgeTable = [
-      null, [[3, 2]], [[2, 1]], [[3, 1]],
-      [[0, 1]], null, [[0, 2]], [[0, 3]],
-      [[0, 3]], [[0, 2]], null, [[0, 1]],
-      [[3, 1]], [[2, 1]], [[3, 2]], null,
-    ];
-
-    for (let j = jMin; j <= jMax; j++) {
-      const y0 = py(j), y1 = py(j + 1);
-      for (let i = iMin; i <= iMax; i++) {
-        const v0 = val(i, j);
-        const v1 = val(i + 1, j);
-        const v2 = val(i + 1, j + 1);
-        const v3 = val(i, j + 1);
-        const mask =
-          (v0 <= level ? 8 : 0) |
-          (v1 <= level ? 4 : 0) |
-          (v2 <= level ? 2 : 0) |
-          (v3 <= level ? 1 : 0);
-        if (mask === 0 || mask === 15) continue;
-
-        let pairs = edgeTable[mask];
-        if (!pairs) {
-          const avg =
-            Number.isFinite(v0) && Number.isFinite(v1) && Number.isFinite(v2) && Number.isFinite(v3)
-              ? (v0 + v1 + v2 + v3) * 0.25 <= level
-              : false;
-          pairs = mask === 5
-            ? (avg ? [[0, 1], [3, 2]] : [[0, 3], [2, 1]])
-            : (avg ? [[0, 3], [2, 1]] : [[0, 1], [3, 2]]);
-        }
-
-        const x0 = px(i), x1 = px(i + 1);
-        const edgeInfo = (e) => {
-          if (e === 0) return [(j * pCols + i) * 2, interp(v0, v1, x0, x1), y0];
-          if (e === 1) return [(j * pCols + i + 1) * 2 + 1, x1, interp(v1, v2, y0, y1)];
-          if (e === 2) return [((j + 1) * pCols + i) * 2, interp(v3, v2, x0, x1), y1];
-          return [(j * pCols + i) * 2 + 1, x0, interp(v0, v3, y0, y1)];
+  // Preload & decode the button-centered watercolor ink-drop sprite mask
+  // (5x5 grid of 25 zoom-normalized 512px lossless WebP frames, zero holes).
+  const INK_MASK_URL = "/assets/ink-drop-mask.webp?v=2";
+  const INK_COLS = 5;
+  const INK_ROWS = 5;
+  const INK_FRAMES = INK_COLS * INK_ROWS;
+  const INK_ZOOMS = [
+    0.18, 0.18, 0.18, 0.2116, 0.2696,
+    0.3303, 0.3932, 0.4581, 0.5247, 0.5927,
+    0.6622, 0.7329, 0.8048, 0.8778, 0.9518,
+    1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1,
+  ];
+  let inkMaskPromise = null;
+  let inkMaskReady = false;
+  function loadInkMask() {
+    if (!inkMaskPromise) {
+      inkMaskPromise = new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = INK_MASK_URL;
+        const done = (ok) => {
+          inkMaskReady = ok;
+          resolve(ok);
         };
-        for (const [ea, eb] of pairs) {
-          const [k1, ax, ay] = edgeInfo(ea);
-          const [k2, bx, by] = edgeInfo(eb);
-          link(k1, ax, ay, k2, bx, by);
+        if (img.decode) {
+          img.decode().then(() => done(true), () => {
+            img.onload = () => done(true);
+            img.onerror = () => done(false);
+          });
+        } else {
+          img.onload = () => done(true);
+          img.onerror = () => done(false);
         }
-      }
+      });
     }
-
-    const popEdge = (u, v) => {
-      const list = adj.get(u);
-      const idx = list.indexOf(v);
-      if (idx !== -1) list.splice(idx, 1);
-    };
-    const takeNext = (u) => {
-      const list = adj.get(u);
-      if (!list || !list.length) return undefined;
-      const v = list.pop();
-      popEdge(v, u);
-      return v;
-    };
-    const formatChain = (keys, closed) => {
-      let out = "";
-      let lastX = NaN, lastY = NaN;
-      for (const k of keys) {
-        const [x, y] = pts.get(k);
-        if (Math.abs(x - lastX) < 0.05 && Math.abs(y - lastY) < 0.05) continue;
-        out += (out ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
-        lastX = x;
-        lastY = y;
-      }
-      if (!out) return "";
-      return closed ? out + "Z" : out;
-    };
-
-    let d = "";
-    if (!closeBoundary) {
-      for (const start of adj.keys()) {
-        while (adj.get(start).length === 1) {
-          const chain = [start];
-          let cur = start;
-          while (true) {
-            const nxt = takeNext(cur);
-            if (nxt === undefined) break;
-            chain.push(nxt);
-            cur = nxt;
-          }
-          if (chain.length >= 2) d += formatChain(chain, false);
-        }
-      }
-    }
-    for (const start of adj.keys()) {
-      while (adj.get(start).length) {
-        const chain = [start];
-        let cur = takeNext(start);
-        while (cur !== undefined && cur !== start) {
-          chain.push(cur);
-          cur = takeNext(cur);
-        }
-        if (chain.length >= 3) d += formatChain(chain, true);
-      }
-    }
-    return d;
+    return inkMaskPromise;
+  }
+  if (!still()) {
+    if ("requestIdleCallback" in window) requestIdleCallback(() => loadInkMask());
+    else setTimeout(() => loadInkMask(), 200);
   }
 
-  // Smooth organic ink-wash reveal using Marching Squares on a low-res capillary arrival grid.
-  function paperWash(x, y, rim, getBox) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const washOuter = document.createElementNS(svgNS, "path");
-    washOuter.setAttribute("fill", "none");
-    washOuter.setAttribute("stroke", "#071c1e");
-    washOuter.setAttribute("stroke-opacity", "0.2");
-    washOuter.setAttribute("stroke-linejoin", "round");
-    washOuter.setAttribute("stroke-linecap", "round");
-    const washMid = document.createElementNS(svgNS, "path");
-    washMid.setAttribute("fill", "none");
-    washMid.setAttribute("stroke", "#071c1e");
-    washMid.setAttribute("stroke-opacity", "0.5");
-    washMid.setAttribute("stroke-linejoin", "round");
-    washMid.setAttribute("stroke-linecap", "round");
-    const washEdge = document.createElementNS(svgNS, "path");
-    washEdge.setAttribute("fill", "none");
-    washEdge.setAttribute("stroke", "#071c1e");
-    washEdge.setAttribute("stroke-opacity", "0.92");
-    washEdge.setAttribute("stroke-linejoin", "round");
-    washEdge.setAttribute("stroke-linecap", "round");
-    rim.append(washOuter, washMid, washEdge);
-
-    const viewportWidth = innerWidth, viewportHeight = innerHeight;
-    const maxDim = viewportWidth <= 760 ? 78 : 112;
-    const ratio = maxDim / Math.max(viewportWidth, viewportHeight);
-    const cols = Math.max(24, Math.ceil(viewportWidth * ratio)) + 1;
-    const rows = Math.max(24, Math.ceil(viewportHeight * ratio)) + 1;
-    const dx = viewportWidth / (cols - 1);
-    const dy = viewportHeight / (rows - 1);
-    const count = cols * rows;
-    const size = Math.min(viewportWidth, viewportHeight);
-    const grain = new Float32Array(count);
-    for (const span of [size / 4.5, size / 11, size / 26]) {
-      const gxCount = Math.ceil(viewportWidth / span) + 2;
-      const gyCount = Math.ceil(viewportHeight / span) + 2;
-      const grid = Float32Array.from({ length: gxCount * gyCount }, () => Math.random() - 0.5);
-      for (let j = 0; j < rows; j++) {
-        const py = (j * dy) / span;
-        const j0 = Math.floor(py), v = py - j0;
-        const sv = v * v * (3 - 2 * v);
-        for (let i = 0; i < cols; i++) {
-          const px = (i * dx) / span;
-          const i0 = Math.floor(px), u = px - i0;
-          const su = u * u * (3 - 2 * u);
-          const k = j0 * gxCount + i0;
-          grain[j * cols + i] +=
-            span *
-            0.52 *
-            ((1 - sv) * ((1 - su) * grid[k] + su * grid[k + 1]) +
-              sv * ((1 - su) * grid[k + gxCount] + su * grid[k + gxCount + 1]));
-        }
-      }
-    }
-
-    const arrival = new Float64Array(count).fill(Infinity);
-    const cost = Float32Array.from(grain, (g) => Math.exp((11 * g) / size + Math.random() * 0.16));
-    const sx = Math.max(0, Math.min(cols - 1, Math.round(x / dx)));
-    const sy = Math.max(0, Math.min(rows - 1, Math.round(y / dy)));
-    const source = sy * cols + sx;
-    arrival[source] = 0;
-    const heapD = [0], heapI = [source];
-    const stepH = dx, stepV = dy, stepD = Math.hypot(dx, dy);
-    while (heapI.length) {
-      const d = heapD[0], k = heapI[0];
-      const lastD = heapD.pop(), lastI = heapI.pop();
-      if (heapI.length) {
-        heapD[0] = lastD;
-        heapI[0] = lastI;
-        let p = 0;
-        while (true) {
-          const l = p * 2 + 1, r = l + 1;
-          let m = p;
-          if (l < heapI.length && heapD[l] < heapD[m]) m = l;
-          if (r < heapI.length && heapD[r] < heapD[m]) m = r;
-          if (m === p) break;
-          [heapD[p], heapD[m]] = [heapD[m], heapD[p]];
-          [heapI[p], heapI[m]] = [heapI[m], heapI[p]];
-          p = m;
-        }
-      }
-      if (d > arrival[k]) continue;
-      const cx = k % cols, cy = (k - cx) / cols;
-      for (let oy = -1; oy <= 1; oy++) {
-        const ny = cy + oy;
-        if (ny < 0 || ny >= rows) continue;
-        for (let ox = -1; ox <= 1; ox++) {
-          if (!ox && !oy) continue;
-          const nx = cx + ox;
-          if (nx < 0 || nx >= cols) continue;
-          const nk = ny * cols + nx;
-          const step = ox && oy ? stepD : ox ? stepH : stepV;
-          const nd = d + step * cost[nk];
-          if (nd < arrival[nk]) {
-            arrival[nk] = nd;
-            let c = heapI.length;
-            heapD.push(nd);
-            heapI.push(nk);
-            while (c > 0) {
-              const p = (c - 1) >> 1;
-              if (heapD[p] <= heapD[c]) break;
-              [heapD[p], heapD[c]] = [heapD[c], heapD[p]];
-              [heapI[p], heapI[c]] = [heapI[c], heapI[p]];
-              c = p;
-            }
-          }
-        }
-      }
-    }
-    let maxArrival = 0;
-    for (let i = 0; i < count; i++) if (arrival[i] > maxArrival) maxArrival = arrival[i];
-    root.style.setProperty("--wash-clip", "circle(0px at " + x + "px " + y + "px)");
-
-    return (t) => {
-      const [ox, oy, rw, rh] = getBox();
-      if (t <= 0) {
-        root.style.setProperty("--wash-clip", "circle(0px at " + (x + ox) + "px " + (y + oy) + "px)");
-        for (const p of [washOuter, washMid, washEdge]) p.removeAttribute("d");
-        return;
-      }
-      const level = (maxArrival + 1) * (t ** 1.06);
-      const sxScale = rw / viewportWidth;
-      const syScale = rh / viewportHeight;
-      const clipPath = traceContours(arrival, cols, rows, level, viewportWidth, viewportHeight, ox, oy, sxScale, syScale, true);
-      root.style.setProperty("--wash-clip", clipPath ? 'path(evenodd,"' + clipPath + '")' : "circle(0px at " + (x + ox) + "px " + (y + oy) + "px)");
-
-      const edgePath = traceContours(arrival, cols, rows, level, viewportWidth, viewportHeight, 0, 0, 1, 1, false);
-      const widthScale = Math.min(1, t * 7) * (1 - Math.max(0, (t - 0.88) / 0.12));
-      if (edgePath && widthScale > 0.02) {
-        washOuter.setAttribute("d", edgePath);
-        washMid.setAttribute("d", edgePath);
-        washEdge.setAttribute("d", edgePath);
-        washOuter.setAttribute("stroke-width", (22 * widthScale).toFixed(2));
-        washMid.setAttribute("stroke-width", (12 * widthScale).toFixed(2));
-        washEdge.setAttribute("stroke-width", (5.5 * widthScale).toFixed(2));
-      } else {
-        for (const p of [washOuter, washMid, washEdge]) p.removeAttribute("d");
-      }
+  // Single-layer ink-drop reveal on ::view-transition-new(root) using the sprite mask.
+  // clip-path crops strictly to the active tile so adjacent grid frames never show.
+  // Keeping old(root) unclipped underneath avoids any racing rim layer or gap.
+  function paperWash(x, y, reach, getRootBox) {
+    const fullSize = Math.ceil(reach * 2.15);
+    let lastFrame = -1;
+    const setFrame = (idx, force = false) => {
+      if (!force && idx === lastFrame) return;
+      lastFrame = idx;
+      const [rx, ry, rw, rh] = getRootBox();
+      const size = fullSize * INK_ZOOMS[idx];
+      const col = idx % INK_COLS;
+      const row = Math.floor(idx / INK_COLS);
+      const tileLeft = x - rx - size / 2;
+      const tileTop = y - ry - size / 2;
+      const cropT = Math.max(0, tileTop).toFixed(1);
+      const cropR = Math.max(0, rw - (tileLeft + size)).toFixed(1);
+      const cropB = Math.max(0, rh - (tileTop + size)).toFixed(1);
+      const cropL = Math.max(0, tileLeft).toFixed(1);
+      const px = (tileLeft - col * size).toFixed(1);
+      const py = (tileTop - row * size).toFixed(1);
+      root.style.setProperty("--wash-crop", "inset(" + cropT + "px " + cropR + "px " + cropB + "px " + cropL + "px)");
+      root.style.setProperty("--wash-size", (size * INK_COLS).toFixed(1) + "px " + (size * INK_ROWS).toFixed(1) + "px");
+      root.style.setProperty("--wash-pos", px + "px " + py + "px");
+    };
+    root.style.setProperty("--wash-mask", 'url("' + INK_MASK_URL + '")');
+    setFrame(0, true);
+    return (t, force = false) => {
+      // Compensates for the ink blot's irregular lobes + feathered halo so
+      // visible viewport coverage matches the burn reveal millisecond-for-millisecond.
+      const eased = t ** 1.32;
+      const idx = Math.min(INK_FRAMES - 1, Math.floor(eased * INK_FRAMES));
+      setFrame(idx, force);
     };
   }
 
@@ -329,23 +125,32 @@
     const rect = theme.getBoundingClientRect();
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
     const burning = !dark();
-    const rimName = burning ? "burn-rim" : "ink-rim";
+    if (!burning && !inkMaskReady) {
+      const ok = await loadInkMask();
+      if (!ok) {
+        apply(mode);
+        return;
+      }
+    }
     const viewportWidth = innerWidth, viewportHeight = innerHeight;
     const reach = Math.hypot(Math.max(x, viewportWidth - x), Math.max(y, viewportHeight - y));
-    // Use an SVG overlay for the rim so Chromium commits the rim and root clip-path
-    // together on the same Blink/cc frame instead of racing a GPU canvas texture ahead.
+    // Use an inline SVG overlay for the burn rim only; ink-drop uses a single mask layer.
     const svgNS = "http://www.w3.org/2000/svg";
-    const rim = document.createElementNS(svgNS, "svg");
-    rim.setAttribute("aria-hidden", "true");
-    rim.setAttribute("class", "ink-rim");
-    rim.setAttribute("viewBox", "0 0 " + viewportWidth + " " + viewportHeight);
-    rim.setAttribute("preserveAspectRatio", "none");
-    rim.style.viewTransitionName = rimName;
-    rim.style.width = viewportWidth + "px";
-    rim.style.height = viewportHeight + "px";
+    let rim = null;
+    if (burning) {
+      rim = document.createElementNS(svgNS, "svg");
+      rim.setAttribute("aria-hidden", "true");
+      rim.setAttribute("class", "ink-rim");
+      rim.setAttribute("viewBox", "0 0 " + viewportWidth + " " + viewportHeight);
+      rim.setAttribute("preserveAspectRatio", "none");
+      rim.style.viewTransitionName = "burn-rim";
+      rim.style.width = viewportWidth + "px";
+      rim.style.height = viewportHeight + "px";
+    }
 
-    let boxOffsetX = 0, boxOffsetY = 0, rootWidth = viewportWidth, rootHeight = viewportHeight;
-    const getBox = () => [boxOffsetX, boxOffsetY, rootWidth, rootHeight];
+    let boxOffsetX = 0, boxOffsetY = 0;
+    let rootOriginX = 0, rootOriginY = 0, rootWidth = viewportWidth, rootHeight = viewportHeight;
+    const getRootBox = () => [rootOriginX, rootOriginY, rootWidth, rootHeight];
 
     const rays = Array.from({ length: 240 }, (_, i) => {
       const a = (i * Math.PI) / 120;
@@ -353,69 +158,78 @@
     });
     const lead = 3.5;
     const flamePts = new Array(rays.length);
+    const charOuterPts = new Array(rays.length);
+    const charInnerPts = new Array(rays.length);
     const grown = new Array(rays.length);
 
-    let clipEl = null;
+    let charOuterEl = null;
+    let charInnerEl = null;
     const burnLayers = [];
     if (burning) {
       root.style.setProperty("--burn-clip", "circle(0px at " + x + "px " + y + "px)");
-      const defs = document.createElementNS(svgNS, "defs");
-      const cp = document.createElementNS(svgNS, "clipPath");
-      cp.id = "burn-rim-inside";
-      clipEl = document.createElementNS(svgNS, "path");
-      cp.append(clipEl);
-      defs.append(cp);
       const wrap = document.createElementNS(svgNS, "g");
       wrap.setAttribute("fill", "none");
       wrap.setAttribute("stroke-linejoin", "round");
       wrap.setAttribute("stroke-linecap", "round");
-      const inner = document.createElementNS(svgNS, "g");
-      inner.setAttribute("clip-path", "url(#burn-rim-inside)");
-      wrap.append(inner);
-      const addBand = (parent, w, color, opacity) => {
+      const addBand = (w, color, opacity) => {
         const p = document.createElementNS(svgNS, "path");
         p.setAttribute("stroke", color);
         if (opacity !== undefined) p.setAttribute("stroke-opacity", String(opacity));
-        parent.append(p);
-        burnLayers.push([p, w]);
+        wrap.append(p);
+        return p;
       };
-      // Keep the char entirely on the revealed side of the flame.
-      addBand(inner, 26, "#502612");
-      addBand(inner, 20, "#1b100d");
+      // Inset char strokes keep the char strictly on the revealed side without
+      // an SVG <clipPath> mask that causes tile flicker on Android Chromium.
+      charOuterEl = addBand(13, "#502612");
+      charInnerEl = addBand(10, "#1b100d");
       // Opaque char sits on the cut; layered strokes give the glow cleanly in SVG.
-      addBand(wrap, 9, "#1b100d");
-      addBand(wrap, 5, "#3a160c");
-      addBand(wrap, 22, "#ff550c", 0.095);
-      addBand(wrap, 14, "#ff600c", 0.22);
-      addBand(wrap, 8, "#ff510b", 0.5);
-      addBand(wrap, 4.2, "#ff460e");
-      addBand(wrap, 2.4, "#ff9d3b", 0.53);
-      addBand(wrap, 1.6, "#ffe59d");
-      rim.append(defs, wrap);
+      for (const [w, color, opacity] of [
+        [9, "#1b100d"],
+        [5, "#3a160c"],
+        [22, "#ff550c", 0.095],
+        [14, "#ff600c", 0.22],
+        [8, "#ff510b", 0.5],
+        [4.2, "#ff460e"],
+        [2.4, "#ff9d3b", 0.53],
+        [1.6, "#ffe59d"],
+      ]) {
+        burnLayers.push([addBand(w, color, opacity), w]);
+      }
+      rim.append(wrap);
     }
 
-    const wash = burning ? null : paperWash(x, y, rim, getBox);
-    function paint(t) {
-      if (wash) return wash(t);
+    const wash = burning ? null : paperWash(x, y, reach, getRootBox);
+    function paint(t, force = false) {
+      if (wash) return wash(t, force);
       const size = reach * 1.14 * t ** 1.18;
       const width = Math.min(1, size / 70);
       if (size <= 0.5) {
-        clipEl.removeAttribute("d");
+        charOuterEl.removeAttribute("d");
+        charInnerEl.removeAttribute("d");
         for (const [p] of burnLayers) p.removeAttribute("d");
         root.style.setProperty("--burn-clip", "circle(0px at " + (x + boxOffsetX) + "px " + (y + boxOffsetY) + "px)");
         return;
       }
+      const outerInset = 6.5 * width;
+      const innerInset = 5 * width;
       for (let i = 0; i < rays.length; i++) {
         const { a, dx, dy, grit } = rays[i];
         const radius =
           size * (1 + 0.032 * Math.sin(7 * a + 2 * t) + 0.019 * Math.cos(17 * a - 3 * t)) +
           width * (5 * Math.sin(41 * a + 7 * t) + 3 * Math.cos(99 * a - 12 * t) + 6 * grit);
         flamePts[i] = (x + dx * radius).toFixed(1) + " " + (y + dy * radius).toFixed(1);
+        const ro = Math.max(0, radius - outerInset);
+        const ri = Math.max(0, radius - innerInset);
+        charOuterPts[i] = (x + dx * ro).toFixed(1) + " " + (y + dy * ro).toFixed(1);
+        charInnerPts[i] = (x + dx * ri).toFixed(1) + " " + (y + dy * ri).toFixed(1);
         const r = radius + lead;
         grown[i] = (x + boxOffsetX + dx * r).toFixed(1) + " " + (y + boxOffsetY + dy * r).toFixed(1);
       }
       const d = "M" + flamePts.join("L") + "Z";
-      clipEl.setAttribute("d", d);
+      charOuterEl.setAttribute("d", "M" + charOuterPts.join("L") + "Z");
+      charOuterEl.setAttribute("stroke-width", Math.max(0.1, 13 * width).toFixed(2));
+      charInnerEl.setAttribute("d", "M" + charInnerPts.join("L") + "Z");
+      charInnerEl.setAttribute("stroke-width", Math.max(0.1, 10 * width).toFixed(2));
       for (const [p, baseW] of burnLayers) {
         p.setAttribute("d", d);
         p.setAttribute("stroke-width", (Math.max(0.1, baseW * width)).toFixed(2));
@@ -425,13 +239,18 @@
     let transition;
     let applied = false;
     changing = true;
+    // Snapshot holes otherwise show the incoming page. Hold the outgoing paper
+    // behind the transition until the reveal finishes.
+    const heldPaper = getComputedStyle(document.body).backgroundColor;
+    root.style.backgroundColor = heldPaper;
     try {
       root.classList.add("inking");
       root.classList.toggle("burning", burning);
       transition = document.startViewTransition(() => {
         apply(mode);
         applied = true;
-        document.body.append(rim);
+        root.style.backgroundColor = heldPaper;
+        if (rim) document.body.append(rim);
       });
       await transition.ready;
       const groupBox = (pseudo) => {
@@ -440,16 +259,20 @@
         return [m ? m.m41 : 0, m ? m.m42 : 0, parseFloat(s.width) || viewportWidth, parseFloat(s.height) || viewportHeight];
       };
       const [rx, ry, rw, rh] = groupBox("::view-transition-group(root)");
-      const [ix, iy] = groupBox("::view-transition-group(" + rimName + ")");
-      boxOffsetX = ix - rx;
-      boxOffsetY = iy - ry;
+      rootOriginX = rx;
+      rootOriginY = ry;
       rootWidth = rw;
       rootHeight = rh;
+      if (rim) {
+        const [ix, iy] = groupBox("::view-transition-group(burn-rim)");
+        boxOffsetX = ix - rx;
+        boxOffsetY = iy - ry;
+      }
       if (burning) root.style.setProperty("--burn-clip", "circle(0px at " + (x + boxOffsetX) + "px " + (y + boxOffsetY) + "px)");
-      else root.style.setProperty("--wash-clip", "circle(0px at " + (x + boxOffsetX) + "px " + (y + boxOffsetY) + "px)");
+      else paint(0, true);
       let start;
       let rafId = 0;
-      const duration = burning ? 1320 : 1200;
+      const duration = burning ? 1320 : 1560;
       await new Promise((resolve) => {
         const abort = () => {
           cancelAnimationFrame(rafId);
@@ -481,10 +304,14 @@
       }
     } finally {
       transition?.skipTransition();
-      rim.remove();
+      rim?.remove();
       root.classList.remove("inking", "burning");
+      root.style.removeProperty("background-color");
       root.style.removeProperty("--burn-clip");
-      root.style.removeProperty("--wash-clip");
+      root.style.removeProperty("--wash-crop");
+      root.style.removeProperty("--wash-mask");
+      root.style.removeProperty("--wash-size");
+      root.style.removeProperty("--wash-pos");
       changing = false;
       if (!applied) apply(mode);
       syncTheme();

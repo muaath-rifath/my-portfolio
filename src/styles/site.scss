@@ -2582,24 +2582,24 @@ form #status {
   height: 100%;
   pointer-events: none;
   z-index: 1000;
-  overflow: visible;
+  overflow: hidden;
+  contain: strict;
 }
 .inking *,
 .inking *::before,
 .inking *::after {
   transition: none !important;
+  animation-play-state: paused !important;
 }
 .inking::view-transition-group(root) {
   // Keep the snapshots alive until the final frame, even when geometry is unchanged on mobile.
   animation: inking-hold 30s linear paused;
 }
-.inking::view-transition-group(burn-rim),
-.inking::view-transition-group(ink-rim) {
+.inking::view-transition-group(burn-rim) {
   z-index: 2;
-  animation: none;
+  animation: inking-hold 30s linear paused;
 }
-.inking::view-transition-new(burn-rim),
-.inking::view-transition-new(ink-rim) {
+.inking::view-transition-new(burn-rim) {
   animation: none;
   mix-blend-mode: normal;
 }
@@ -2614,7 +2614,19 @@ form #status {
   // A mask lets the incoming text paint past the edge. Clip-path keeps the cut solid.
   clip-path: var(--burn-clip, circle(0px at 100% 0px));
 }
+.inking:not(.burning)::view-transition-old(root) {
+  z-index: 0;
+}
 .inking:not(.burning)::view-transition-new(root) {
   z-index: 1;
-  clip-path: var(--wash-clip, circle(0px at 100% 0px));
+  clip-path: var(--wash-crop, inset(100%));
+  -webkit-mask-image: var(--wash-mask, linear-gradient(transparent, transparent));
+  mask-image: var(--wash-mask, linear-gradient(transparent, transparent));
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  mask-mode: alpha;
+  -webkit-mask-size: var(--wash-size, 0px 0px);
+  mask-size: var(--wash-size, 0px 0px);
+  -webkit-mask-position: var(--wash-pos, -9999px -9999px);
+  mask-position: var(--wash-pos, -9999px -9999px);
 }
