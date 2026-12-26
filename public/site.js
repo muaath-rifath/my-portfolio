@@ -357,7 +357,6 @@
   const navIcons = {
     "/": "M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
     "/experience": "M3 7h18v13H3z M8 7V4h8v3 M3 11q9 5 18 0 M12 12v3",
-    "/services": "M12 3 2 8l10 5 10-5z M2 12l10 5 10-5 M2 16l10 5 10-5",
     "/blogs": "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
     "/resume": "M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5",
     "/contact": "M2 5h20v14H2z M2 6l10 8L22 6",
@@ -444,17 +443,22 @@
   function mountPage() {
     page = new AbortController();
     const { signal } = page;
-    const load = (path) => {
+    const load = async (path) => {
       const entry = preload(path);
-      if (entry && typeof entry.then !== "function") {
-        if (!signal.aborted) entry.default(signal);
-      } else {
-        entry.then((mod) => {
-          if (!signal.aborted) mod.default(signal);
-        });
-      }
+      const module = typeof entry.then === "function" ? await entry : entry;
+      if (!signal.aborted) return module.default(signal);
     };
-    load(document.body.classList.contains("home") ? "./landscape.js" : "./editions.js");
+    const opening = document.body;
+    const scene = load(document.body.classList.contains("home") ? "./landscape.js" : "./editions.js")
+      .catch((error) => console.error("Could not draw the background", error));
+    if (opening.dataset.opening) {
+      Promise.all([scene, document.fonts.ready]).then(() => {
+        // Give the canvas a paint before uncovering it.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!signal.aborted) opening.dispatchEvent(new Event("scene-ready"));
+        }));
+      });
+    }
     if ($("[data-journey]")) load("./journey.js");
     if ($("#inquiry")) mountContact(signal);
     mountScroll(signal);

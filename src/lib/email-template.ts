@@ -117,12 +117,12 @@ export function contactEmailTemplate({ name, email, phone, message }: ContactEma
               <p class="eyebrow">Portfolio correspondence</p>
             </td></tr>
             <tr><td class="content">
-              <h1>New project inquiry</h1>
+              <h1>New message</h1>
               <p class="intro">${safeName} sent a message through your portfolio contact form.</p>
               <table role="presentation" class="details" cellpadding="0" cellspacing="0" border="0">
                 <tr><th scope="row">Name</th><td>${safeName}</td></tr>
                 <tr><th scope="row">Email</th><td><a href="mailto:${safeEmail}">${safeEmail}</a></td></tr>
-                <tr><th scope="row">Phone</th><td><a href="tel:${safePhoneHref}">${safePhone}</a></td></tr>
+                <tr><th scope="row">Phone</th><td>${phone ? `<a href="tel:${safePhoneHref}">${safePhone}</a>` : 'Not provided'}</td></tr>
               </table>
               <p class="message-label">Message</p>
               <div class="message-box"><p class="message">${safeMessage}</p></div>

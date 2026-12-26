@@ -735,6 +735,7 @@ html.dark .end { background: var(--shade); }
   margin-block: 17px;
   max-width: 49ch;
 }
+.home-intro-copy p a { text-decoration: underline; text-underline-offset: 3px; }
 .home-intro-copy .home-lead {
   font-size: clamp(20px, 1.65vw, 27px);
   line-height: 1.4;
@@ -2263,7 +2264,7 @@ form #status {
     position: relative;
     display: grid;
     grid-column: 1 / -1;
-    grid-template-columns: .85fr 1.25fr 1.1fr .8fr 1fr 1fr;
+    grid-template-columns: .85fr 1.25fr .8fr 1fr 1fr;
     margin-inline: calc(-1 * var(--edge));
     padding-inline: 2vw;
     color: #263e34;

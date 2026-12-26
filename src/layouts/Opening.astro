@@ -1,0 +1,145 @@
+<div class="opening-motion" aria-hidden="true">
+  <div class="maple">
+    <svg viewBox="0 0 120 126" fill="none">
+      <defs>
+        <linearGradient id="autumn" x1="0" y1="0" x2=".36" y2="1">
+          <stop stop-color="#ffb536" />
+          <stop offset=".48" stop-color="#e95b18" />
+          <stop offset="1" stop-color="#a72211" />
+        </linearGradient>
+      </defs>
+      <path d="M59 80Q56 101 70 120" stroke="#973318" stroke-width="2.5" stroke-linecap="round" />
+      <path fill="url(#autumn)" d="M59 88 44 96 45 92 26 98 32 90 23 90 37 81 23 78 26 75 12 69 17 67 2 52 23 57 21 52 39 61 33 47 30 49 25 34 23 37 17 16 35 30 35 25 49 46 47 29 51 31 60 2 66 29 71 26 69 46 80 31 82 34 103 16 96 39 93 37 88 51 86 49 78 62 99 51 97 57 117 53 103 68 106 70 93 76 95 79 80 82 97 91 88 91 94 99 75 93 76 97Z" />
+      <path fill="#932414" opacity=".37" d="M59 88 60 2 51 31 47 29 49 46ZM59 88 17 16 35 30 35 25 49 46ZM59 88 117 53 103 68 106 70 93 76 95 79ZM59 88 103 16 80 39 69 46ZM59 88 2 52 23 57 39 61Z" />
+      <path stroke="#ffcd6a" stroke-width="1.25" stroke-linecap="round" opacity=".85" d="M59 88 60 19M59 88 28 34M59 88 14 60M59 88 93 32M59 88 105 61M59 88 35 94M59 88 85 94M60 58 67 44M59 68 51 52M44 62 35 56M76 60 85 55" />
+    </svg>
+  </div>
+  <canvas></canvas>
+</div>
+<script is:inline>
+  (() => {
+    const page = document.body;
+    const motion = page.querySelector(".opening-motion");
+    if (!motion || location.hash || document.documentElement.classList.contains("still") ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const night = document.documentElement.classList.contains("dark");
+    const canvas = motion.querySelector("canvas");
+    const effect = night ? import("/opening-pond.js") : import("/opening-ink.js");
+    let reveal;
+    effect.then(({ prepare }) => {
+      if (!signal.aborted && page.dataset.opening === "waiting") {
+        reveal = prepare(canvas, signal);
+      }
+    }).catch(() => {}); // The CSS dissolve also works without a canvas.
+    function finish() {
+      listeners.abort();
+      clearTimeout(timer);
+      delete page.dataset.opening;
+    }
+    page.dataset.opening = "waiting";
+    let timer = setTimeout(finish, 4500);
+    page.addEventListener("scene-ready", () => {
+      if (reveal) {
+        if (!night) motion.classList.add("ink-ready");
+        reveal();
+      }
+      page.dataset.opening = "revealing";
+      clearTimeout(timer);
+      timer = setTimeout(finish, 1120);
+    }, { once: true, signal });
+    document.addEventListener("astro:before-preparation", finish, { signal });
+    for (const event of ["pagehide", "keydown", "pointerdown", "wheel", "movement"]) {
+      window.addEventListener(event, finish, { passive: true, signal });
+    }
+  })();
+</script>
+<style is:global>
+  .opening-motion, .dark .maple { display: none; }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    [data-opening] .opening-motion {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 1100;
+      background: #f7efdc;
+    }
+    .dark [data-opening] .opening-motion {
+      background: radial-gradient(ellipse at 50% 54%, #10454b, #082b35 43%, #04181e);
+    }
+    .maple {
+      width: clamp(60px, 9vmin, 102px);
+      animation: leaf-descent 1260ms ease-in-out infinite;
+    }
+    .maple svg {
+      display: block;
+      transform-origin: 50% 68%;
+      filter: drop-shadow(1px 5px 4px #8b441028);
+      animation: leaf-flutter 1260ms ease-in-out infinite;
+    }
+    @keyframes leaf-descent {
+      0% { translate: 78% -210%; opacity: 0; }
+      9% { opacity: 1; }
+      25% { translate: -44% -85%; }
+      42% { translate: -90% -52%; }
+      58% { translate: -32% 22%; }
+      77% { translate: 90% 101%; opacity: 1; }
+      100% { translate: 46% 215%; opacity: 0; }
+    }
+    @keyframes leaf-flutter {
+      0% { transform: rotate(42deg) rotateX(35deg); }
+      32% { transform: rotate(-36deg) rotateX(5deg); }
+      46% { transform: rotate(-62deg) rotateX(74deg); }
+      68% { transform: rotate(-142deg) rotateX(152deg); }
+      100% { transform: rotate(-222deg) rotateX(210deg); }
+    }
+    .opening-motion canvas {
+      position: absolute;
+      pointer-events: none;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+    }
+    .dark .opening-motion canvas {
+      width: min(108vw, 78svh, 680px);
+      height: auto;
+      aspect-ratio: 1;
+    }
+    [data-opening="revealing"] .opening-motion {
+      animation: pond-dissolve 1050ms both;
+    }
+    [data-opening="revealing"] .opening-motion.ink-ready {
+      background: transparent;
+      animation: none;
+    }
+    .dark [data-opening="revealing"] .opening-motion canvas {
+      animation: koi-departure 350ms 230ms forwards;
+    }
+    .dark [data-opening="revealing"] .hero canvas {
+      animation: pond-arrival 500ms 465ms backwards;
+    }
+    @keyframes koi-departure { to { opacity: 0; } }
+    @keyframes pond-arrival { from { opacity: 0; } }
+    [data-opening="revealing"] .maple svg {
+      animation: leaf-flutter 1260ms ease-in-out infinite, leaf-out 250ms 320ms forwards;
+    }
+    @keyframes leaf-out { to { opacity: 0; } }
+    @keyframes pond-dissolve {
+      0%, 24% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    [data-opening="revealing"] .hero .copy > * {
+      animation: copy-arrival 400ms 560ms backwards;
+    }
+    [data-opening="revealing"] .hero .copy .intro { animation-delay: 615ms; }
+    [data-opening="revealing"] .hero .copy .actions { animation-delay: 670ms; }
+    @keyframes copy-arrival {
+      from { opacity: 0; translate: 0 10px; }
+    }
+  }
+</style>

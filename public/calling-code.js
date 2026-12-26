@@ -106,6 +106,7 @@ export default function mount(signal) {
   };
   phone.form.addEventListener("formdata", ({formData}) => {
     const value = phone.value.trim();
+    if (!value) return;
     const number = parsePhoneNumberFromString(value, selected.region);
     formData.set("phone", number?.number ?? (value.startsWith("+") ? value : selected.code + " " + value));
   }, { signal });

@@ -1,4 +1,5 @@
 ---
+import Opening from './Opening.astro';
 import Footer from './Footer.astro';
 import { ClientRouter } from 'astro:transitions';
 import '../styles/site.scss';
@@ -15,16 +16,15 @@ type PageMeta = {
   imageAlt: string;
   type?: 'website' | 'article';
   breadcrumb?: [string, string][];
-  serviceName?: string;
 };
 
 const PAGES: Record<string, PageMeta> = {
   '/': {
     bodyClass: 'home',
-    title: 'Mohamed Muaath Rifath — Full-Stack Software Engineer',
-    description: 'Freelance full-stack developer building web applications, MVPs, websites, ecommerce stores, and backend services for founders worldwide.',
+    title: 'Mohamed Muaath Rifath',
+    description: 'Muaath Rifath’s personal site. Software, side projects, drawing, games, and Linux.',
     image: '/assets/share-home.jpg',
-    imageAlt: 'Mohamed Muaath Rifath — Freelance Developer building MVPs, websites, ecommerce, and custom software.',
+    imageAlt: 'Mohamed Muaath Rifath',
   },
   '/experience': {
     bodyClass: 'edition experience',
@@ -34,54 +34,10 @@ const PAGES: Record<string, PageMeta> = {
     imageAlt: 'Experience and selected work by Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Experience', '/experience']],
   },
-  '/services': {
-    bodyClass: 'edition ed-services',
-    title: 'Development Services | Muaath Rifath',
-    description: 'Freelance MVP development, business websites, ecommerce stores, custom software, and API integrations for clients worldwide.',
-    image: '/assets/share-services.jpg',
-    imageAlt: 'Your idea, built — MVPs, business websites, ecommerce, and custom software by Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Services', '/services']],
-  },
-  '/services/mvp-development': {
-    bodyClass: 'edition ed-mvp',
-    title: 'MVP Development for Startups | Muaath Rifath',
-    description: 'Go from product idea to a launched first release. Scoped, built, and shipped for startup founders testing real workflows.',
-    image: '/assets/share-mvp-development.jpg',
-    imageAlt: 'MVP Development service by Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Services', '/services'], ['MVP Development', '/services/mvp-development']],
-    serviceName: 'MVP Development',
-  },
-  '/services/website-development': {
-    bodyClass: 'edition ed-website',
-    title: 'Website Development | Muaath Rifath',
-    description: 'Fast, responsive business websites and landing pages with clear structure, technical SEO foundations, and editable content.',
-    image: '/assets/share-website-development.jpg',
-    imageAlt: 'Website Development service by Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Website Development', '/services/website-development']],
-    serviceName: 'Website Development',
-  },
-  '/services/ecommerce-development': {
-    bodyClass: 'edition ed-ecommerce',
-    title: 'Ecommerce Development | Muaath Rifath',
-    description: 'Online stores built with product catalogs, cart and checkout flows, payment integrations, and order management.',
-    image: '/assets/share-ecommerce-development.jpg',
-    imageAlt: 'Ecommerce Development service by Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Ecommerce Development', '/services/ecommerce-development']],
-    serviceName: 'Ecommerce Development',
-  },
-  '/services/custom-software-development': {
-    bodyClass: 'edition ed-custom',
-    title: 'Custom Software & Integrations | Muaath Rifath',
-    description: 'Internal tools, dashboards, backend APIs, workflow automation, third-party integrations, and AI features tailored to your business.',
-    image: '/assets/share-custom-software-development.jpg',
-    imageAlt: 'Custom Software & Integrations service by Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Services', '/services'], ['Custom Software', '/services/custom-software-development']],
-    serviceName: 'Custom Software & Integrations',
-  },
   '/blogs': {
     bodyClass: 'edition ed-blog',
     title: 'Blog | Muaath Rifath',
-    description: 'Engineering notes on software architecture, self-hosted infrastructure, backend systems, and building products in production.',
+    description: 'Notes on the things I build and what I learn along the way.',
     image: '/assets/share-blogs.jpg',
     imageAlt: 'Engineering blog by Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Blog', '/blogs']],
@@ -89,7 +45,7 @@ const PAGES: Record<string, PageMeta> = {
   '/blogs/building-erlanglabs-on-open-source': {
     bodyClass: 'edition ed-story',
     title: 'Building ErlangLabs on Infrastructure I Can Own | Muaath Rifath',
-    description: 'Nine infrastructure choices, one goal: keep control of the platform. From APISIX at the front door to LiveKit workers that need no public route.',
+    description: 'How I built ErlangLabs so I could switch cloud providers without rewriting it.',
     image: '/assets/share-building-erlanglabs-on-open-source.jpg',
     imageAlt: 'Building ErlangLabs on Infrastructure I Can Own — Engineering article by Muaath Rifath.',
     type: 'article',
@@ -106,9 +62,9 @@ const PAGES: Record<string, PageMeta> = {
   '/contact': {
     bodyClass: 'edition ed-contact',
     title: 'Contact | Muaath Rifath',
-    description: 'Get in touch with Muaath Rifath to discuss an MVP, website, ecommerce store, custom software project, or technical challenge.',
-    image: '/assets/share-contact.jpg',
-    imageAlt: 'Contact Muaath Rifath.',
+    description: 'Send Muaath Rifath a note.',
+    image: '/assets/share-home.jpg',
+    imageAlt: 'Mohamed Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Contact', '/contact']],
   },
 };
@@ -116,12 +72,12 @@ const PAGES: Record<string, PageMeta> = {
 const meta: PageMeta = PAGES[normalizedPath] ?? {
   bodyClass: '',
   title: 'Portfolio | Muaath Rifath',
-  description: 'Freelance developer building MVPs, websites, ecommerce stores, and custom software for clients worldwide.',
+  description: 'Muaath Rifath’s personal site. Software, side projects, drawing, games, and Linux.',
   image: '/assets/share-home.jpg',
-  imageAlt: 'Mohamed Muaath Rifath — Freelance Developer.',
+  imageAlt: 'Mohamed Muaath Rifath',
 };
 
-const { bodyClass, title, description, imageAlt, type = 'website', breadcrumb, serviceName } = meta;
+const { bodyClass, title, description, imageAlt, type = 'website', breadcrumb } = meta;
 const canonical = new URL(normalizedPath, SITE).href;
 const ogImage = new URL(meta.image, SITE).href;
 
@@ -166,16 +122,6 @@ if (type === 'article') {
     inLanguage: 'en',
   });
 }
-if (serviceName) {
-  graph.push({
-    '@type': 'Service',
-    name: serviceName,
-    description,
-    url: canonical,
-    provider: person,
-    areaServed: 'Worldwide',
-  });
-}
 if (breadcrumb?.length) {
   graph.push({
     '@type': 'BreadcrumbList',
@@ -206,10 +152,11 @@ const jsonLd = graph.length ? JSON.stringify({ '@context': 'https://schema.org',
   root.classList.toggle("still", motion ? motion === "off" : reduced.matches);
 })();</script>
 <link rel="modulepreload" href={bodyClass === 'home' ? '/landscape.js' : '/editions.js'} />
-{(bodyClass === 'edition ed-services' || bodyClass === 'edition experience') && <link rel="modulepreload" href="/journey.js" />}
+{(bodyClass === 'edition experience') && <link rel="modulepreload" href="/journey.js" />}
 <ClientRouter />
 </head>
 <body class={bodyClass} id="top">
+  <Opening />
   <slot />
   <Footer />
   <script is:inline type="module" src="/site.js"></script>
