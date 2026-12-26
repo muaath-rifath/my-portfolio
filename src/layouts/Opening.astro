@@ -14,58 +14,33 @@
       <path stroke="#ffcd6a" stroke-width="1.25" stroke-linecap="round" opacity=".85" d="M59 88 60 19M59 88 28 34M59 88 14 60M59 88 93 32M59 88 105 61M59 88 35 94M59 88 85 94M60 58 67 44M59 68 51 52M44 62 35 56M76 60 85 55" />
     </svg>
   </div>
-  <canvas></canvas>
 </div>
 <script is:inline>
   (() => {
+    if (document.readyState !== "loading") return;
     const page = document.body;
     const motion = page.querySelector(".opening-motion");
     if (!motion || location.hash || document.documentElement.classList.contains("still") ||
         matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const listeners = new AbortController();
-    const { signal } = listeners;
-    const night = document.documentElement.classList.contains("dark");
-    const canvas = motion.querySelector("canvas");
-    const effect = night ? import("/opening-pond.js") : import("/opening-ink.js");
-    let reveal;
-    effect.then(({ prepare }) => {
-      if (!signal.aborted && page.dataset.opening === "waiting") {
-        reveal = prepare(canvas, signal);
-      }
-    }).catch(() => {}); // The CSS dissolve also works without a canvas.
-    function finish() {
-      listeners.abort();
-      clearTimeout(timer);
-      delete page.dataset.opening;
-    }
     page.dataset.opening = "waiting";
-    let timer = setTimeout(finish, 4500);
-    page.addEventListener("scene-ready", () => {
-      if (reveal) {
-        if (!night) motion.classList.add("ink-ready");
-        reveal();
-      }
-      page.dataset.opening = "revealing";
-      clearTimeout(timer);
-      timer = setTimeout(finish, 1120);
-    }, { once: true, signal });
-    document.addEventListener("astro:before-preparation", finish, { signal });
-    for (const event of ["pagehide", "keydown", "pointerdown", "wheel", "movement"]) {
-      window.addEventListener(event, finish, { passive: true, signal });
-    }
+    // If the application bundle fails, leave the document readable after load.
+    window.addEventListener("load", () => {
+      if (page.dataset.opening === "waiting") delete page.dataset.opening;
+    }, { once: true });
   })();
 </script>
 <style is:global>
   .opening-motion, .dark .maple { display: none; }
   @media screen and (prefers-reduced-motion: no-preference) {
+    html:has(body[data-opening]) { overflow: hidden; }
     [data-opening] .opening-motion {
       position: fixed;
       inset: 0;
       display: grid;
       place-items: center;
       overflow: hidden;
-      pointer-events: none;
+      touch-action: none;
       z-index: 1100;
       background: #f7efdc;
     }
@@ -74,30 +49,29 @@
     }
     .maple {
       width: clamp(60px, 9vmin, 102px);
-      animation: leaf-descent 1260ms ease-in-out infinite;
+      animation: leaf-descent 1050ms ease-in-out both, leaf-sway 1600ms 1050ms ease-in-out infinite alternate;
     }
     .maple svg {
       display: block;
       transform-origin: 50% 68%;
       filter: drop-shadow(1px 5px 4px #8b441028);
-      animation: leaf-flutter 1260ms ease-in-out infinite;
+      animation: leaf-flutter 1050ms ease-in-out both;
     }
     @keyframes leaf-descent {
       0% { translate: 78% -210%; opacity: 0; }
       9% { opacity: 1; }
-      25% { translate: -44% -85%; }
-      42% { translate: -90% -52%; }
-      58% { translate: -32% 22%; }
-      77% { translate: 90% 101%; opacity: 1; }
-      100% { translate: 46% 215%; opacity: 0; }
+      32% { translate: -44% -85%; }
+      52% { translate: -90% -52%; }
+      78% { translate: -32% 22%; }
+      100% { translate: 0 38%; }
     }
     @keyframes leaf-flutter {
       0% { transform: rotate(42deg) rotateX(35deg); }
-      32% { transform: rotate(-36deg) rotateX(5deg); }
-      46% { transform: rotate(-62deg) rotateX(74deg); }
-      68% { transform: rotate(-142deg) rotateX(152deg); }
-      100% { transform: rotate(-222deg) rotateX(210deg); }
+      38% { transform: rotate(-36deg) rotateX(5deg); }
+      55% { transform: rotate(-62deg) rotateX(74deg); }
+      100% { transform: rotate(-142deg) rotateX(152deg); }
     }
+    @keyframes leaf-sway { to { transform: translate(16%, 5%) rotate(14deg); } }
     .opening-motion canvas {
       position: absolute;
       pointer-events: none;
@@ -126,7 +100,7 @@
     @keyframes koi-departure { to { opacity: 0; } }
     @keyframes pond-arrival { from { opacity: 0; } }
     [data-opening="revealing"] .maple svg {
-      animation: leaf-flutter 1260ms ease-in-out infinite, leaf-out 250ms 320ms forwards;
+      animation: leaf-flutter 1050ms ease-in-out both, leaf-out 250ms 320ms forwards;
     }
     @keyframes leaf-out { to { opacity: 0; } }
     @keyframes pond-dissolve {

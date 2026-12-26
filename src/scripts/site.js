@@ -1,3 +1,9 @@
+import landscape from "./landscape.js";
+import editions from "./editions.js";
+import journey, { createCheckpoint } from "./journey.js";
+import { prepare as prepareInk } from "./opening-ink.js";
+import { prepare as preparePond } from "./opening-pond.js";
+
 (() => {
   const root = document.documentElement;
   const $ = (selector) => document.querySelector(selector);
@@ -408,25 +414,11 @@
 
   let page;
   const persist = "data-astro-transition-persist";
-  const modules = new Map();
-  function preload(path) {
-    if (!modules.has(path)) {
-      const promise = import(path).then((mod) => {
-        modules.set(path, mod);
-        return mod;
-      });
-      modules.set(path, promise);
-    }
-    return modules.get(path);
-  }
   mast.setAttribute(persist, "mast");
-  document.addEventListener("astro:before-preparation", ({ to }) => {
-    const path = new URL(to, location.href).pathname.replace(/\/$/, "") || "/";
-    preload(path === "/" ? "./landscape.js" : "./editions.js");
-  });
   document.addEventListener("astro:before-swap", ({ newDocument }) => {
     page.abort();
     menuState(false);
+    newDocument.querySelector(".opening-motion")?.remove();
     const incoming = newDocument.querySelector(".mast");
     incoming.setAttribute(persist, "mast");
     const current = incoming.querySelector("nav [aria-current]")?.getAttribute("href");
@@ -440,26 +432,54 @@
     next.classList.toggle("still", still());
   });
 
+  // On a fresh document, wait for the browser's load event as well as the
+  // renderer's own asynchronous work (including the pond texture).
+  async function openPage(body, scene, signal) {
+    const motion = $(".opening-motion");
+    const canvas = document.createElement("canvas");
+    motion.append(canvas);
+    let timer;
+    const effects = new AbortController();
+    const stop = () => {
+      clearTimeout(timer);
+      effects.abort();
+      delete body.dataset.opening;
+      motion.remove();
+      signal.removeEventListener("abort", stop);
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    body.dataset.opening = "loading";
+    const night = dark();
+    let reveal;
+    try {
+      reveal = (night ? preparePond : prepareInk)(canvas, effects.signal);
+    } catch (error) {
+      console.warn("Opening effect unavailable", error);
+    }
+    const loaded = document.readyState === "complete" ? Promise.resolve() :
+      new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+    await Promise.all([scene, loaded]);
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (signal.aborted) return;
+    timer = setTimeout(stop, 1120);
+    if (reveal) {
+      if (!night) motion.classList.add("ink-ready");
+      reveal();
+    }
+    body.dataset.opening = "revealing";
+    body.dispatchEvent(new Event("scene-ready"));
+  }
+
   function mountPage() {
     page = new AbortController();
     const { signal } = page;
-    const load = async (path) => {
-      const entry = preload(path);
-      const module = typeof entry.then === "function" ? await entry : entry;
-      if (!signal.aborted) return module.default(signal);
-    };
-    const opening = document.body;
-    const scene = load(document.body.classList.contains("home") ? "./landscape.js" : "./editions.js")
-      .catch((error) => console.error("Could not draw the background", error));
-    if (opening.dataset.opening) {
-      Promise.all([scene, document.fonts.ready]).then(() => {
-        // Give the canvas a paint before uncovering it.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (!signal.aborted) opening.dispatchEvent(new Event("scene-ready"));
-        }));
-      });
-    }
-    if ($("[data-journey]")) load("./journey.js");
+    const body = document.body;
+    const render = body.classList.contains("home") ? landscape : editions;
+    const scene = Promise.resolve().then(() => !signal.aborted && render(signal))
+      .catch(error => console.error("Could not draw the background", error));
+    if (body.dataset.opening === "waiting") openPage(body, scene, signal);
+    if ($("[data-journey]")) journey(signal);
     if ($("#inquiry")) mountContact(signal);
     mountScroll(signal);
   }
@@ -467,7 +487,8 @@
   mountPage();
 
   function mountContact(signal) {
-    import("./calling-code.js").then(({ default: mount }) => {
+    const callingCode = "/calling-code.js";
+    import(/* @vite-ignore */ callingCode).then(({ default: mount }) => {
       if (!signal.aborted) mount(signal);
     });
     const target = $("#verify");
@@ -520,8 +541,7 @@
       pathway = $(".worklist");
     const workHeadings = pathway ? [...pathway.querySelectorAll("article h3")] : [];
     let workCheckpoints = [];
-    if (pathway) import("./journey.js").then(({ createCheckpoint }) => {
-      if (signal.aborted) return;
+    if (pathway) {
       const line = $(".selection .trackline");
       workCheckpoints = workHeadings.map(() => {
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -534,8 +554,7 @@
         return { svg, mark };
       });
       signal.addEventListener("abort", () => workCheckpoints.forEach(({ svg }) => svg.remove()), { once: true });
-      queue();
-    });
+    }
     const steps = all("[data-step]"),
       links = all(".contents a,.experience-section-nav a").map((a) => [
         a,

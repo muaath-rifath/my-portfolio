@@ -7,8 +7,7 @@ let waterMapImage = null;
 export default function mount(signal) {
   const hero = document.querySelector(".hero"),
     canvas = hero.querySelector("canvas"),
-    ctx = canvas.getContext("2d"),
-    pref = matchMedia("(prefers-reduced-motion: reduce)");
+    ctx = canvas.getContext("2d");
   let w,
     h,
     mobile,
@@ -573,11 +572,13 @@ export default function mount(signal) {
     let uploadCurrents = null;
     const onContextLost = (e) => {
       e.preventDefault();
+      view.remove();
     };
     const onContextRestored = () => {
-      if (!signal.aborted && dark) {
-        lastDark = null;
-        resize();
+      if (!signal.aborted && gpu?.view === view) {
+        gpu?.dispose();
+        gpu = null;
+        rebuild();
       }
     };
     function dispose() {
@@ -702,13 +703,13 @@ SOFTWARE. */
       const currents = texture(),
         mapImage = (waterMapImage ??= new Image());
       uploadCurrents = () => {
-        if (gpu?.view !== view || gl.isContextLost()) return;
+        if (signal.aborted || gl.isContextLost()) return;
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, currents);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mapImage);
         gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        if (dark && paused) drawPond();
+        if (dark && paused && gpu?.view === view) drawPond();
       };
       for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
         gl.texParameteri(gl.TEXTURE_2D, wrap, gl.REPEAT);
@@ -890,10 +891,17 @@ SOFTWARE. */
     if (dark) drawPond();
     else drawWood();
   }
+  function rebuild() {
+    // A restored context can have identical dimensions but an empty buffer.
+    lastDark = null;
+    resize();
+    update();
+  }
   function resize() {
     const nextW = hero.clientWidth;
     const nextH = hero.clientHeight;
     const nextDpr = Math.min(devicePixelRatio, 1.6);
+    if (!nextW || !nextH) return;
     if (nextW === lastW && nextH === lastH && nextDpr === lastDpr && dark === lastDark) return;
     lastW = w = nextW;
     lastH = h = nextH;
@@ -946,14 +954,17 @@ SOFTWARE. */
     if (checkContext && visible && !document.hidden && !dark && sky) {
       const background = sky.getContext("2d");
       if (background.isContextLost?.() || background.getImageData(0, 0, 1, 1).data[3] === 0) {
-        resize();
+        rebuild();
       } else {
         drawWood();
       }
     }
     update();
   }
-  canvas.addEventListener("contextrestored", resize);
+  canvas.addEventListener("contextrestored", rebuild, { signal });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) rebuild();
+  }, { signal });
   hero.onpointermove = (e) => {
     mx = e.clientX / w - 0.5;
     my = (e.clientY - hero.getBoundingClientRect().top) / h - 0.5;

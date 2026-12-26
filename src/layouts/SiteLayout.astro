@@ -151,14 +151,12 @@ const jsonLd = graph.length ? JSON.stringify({ '@context': 'https://schema.org',
   root.classList.toggle("dark", window.pondActive(root.dataset.mode));
   root.classList.toggle("still", motion ? motion === "off" : reduced.matches);
 })();</script>
-<link rel="modulepreload" href={bodyClass === 'home' ? '/landscape.js' : '/editions.js'} />
-{(bodyClass === 'edition experience') && <link rel="modulepreload" href="/journey.js" />}
 <ClientRouter />
 </head>
 <body class={bodyClass} id="top">
   <Opening />
   <slot />
   <Footer />
-  <script is:inline type="module" src="/site.js"></script>
+  <script src="../scripts/site.js"></script>
 </body>
 </html>
