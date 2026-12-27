@@ -720,7 +720,7 @@ html.dark .end { background: var(--shade); }
 
   .dark & {
     &::before {
-      background-image: url("/assets/portrait-dark.webp");
+      background-image: url("/assets/portrait-pond.webp");
       mask-image:
         linear-gradient(black 84%, transparent 100%),
         radial-gradient(ellipse 50% 50% at 50% 48%, black 62%, transparent 100%),
@@ -735,7 +735,6 @@ html.dark .end { background: var(--shade); }
   margin-block: 17px;
   max-width: 49ch;
 }
-.home-intro-copy p a { text-decoration: underline; text-underline-offset: 3px; }
 .home-intro-copy .home-lead {
   font-size: clamp(20px, 1.65vw, 27px);
   line-height: 1.4;
@@ -1077,7 +1076,10 @@ html.dark .end { background: var(--shade); }
 .experience-contact h2 {
   font-size: clamp(44px, 6.6vw, 100px);
 }
-.home-contact-description,
+.home-contact .lab-button {
+  margin-top: 28px;
+}
+
 .experience-contact > div:nth-child(2) p {
   max-width: 48ch;
   margin: 26px auto;

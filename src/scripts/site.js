@@ -487,7 +487,7 @@ import { prepare as preparePond } from "./opening-pond.js";
   mountPage();
 
   function mountContact(signal) {
-    const callingCode = "/calling-code.js";
+    const callingCode = new URL("/calling-code.js", window.location.origin).href;
     import(/* @vite-ignore */ callingCode).then(({ default: mount }) => {
       if (!signal.aborted) mount(signal);
     });
