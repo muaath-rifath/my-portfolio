@@ -12,7 +12,7 @@ const links = [
   ['/experience', 'Experience', 'M11 11V8Q11 6 13 6H19Q21 6 21 8V11ZM4 12H28V26Q28 28 26 28H6Q4 28 4 26ZM3 13Q3 10 6 10H26Q29 10 29 13V17Q16 23 3 17ZM13 18H19V22H13ZM8 20V27M24 20V27'],
   ['/blogs', 'Blog', 'M16 26Q11 21 3 23V10Q11 9 16 14Q21 9 29 10V23Q21 21 16 26ZM16 14V26M6 14L12 16M6 18L12 20M20 16L26 14M20 20L26 18M2 26Q9 24 16 28Q23 24 30 26'],
   ['/resume', 'Résumé', 'M7 8Q7 5 10 5H24Q28 5 27 10H22M23 6Q21 7 21 11V25Q21 28 18 28H6Q3 28 3 23H17Q16 27 19 28M7 8V23M11 11H17M11 15H18M11 19H15'],
-  ['/contact', 'Contact', 'M2 16L30 5L20 27L14 20L10 25V19ZM10 19L30 5L14 20M5 23L2 26M8 27L6 29'],
+  ['mailto:hello@muaathrifath.me', 'Contact', 'M2 16L30 5L20 27L14 20L10 25V19ZM10 19L30 5L14 20M5 23L2 26M8 27L6 29'],
 ];
 ---
 <footer class="end">
@@ -42,6 +42,9 @@ const links = [
   </nav>
     <div>
       <a class="signature" href="/">Muaath Rifath</a>
+      <p>
+        <a href="mailto:hello@muaathrifath.me">Tell me about your project</a> or introduce me to someone who needs a software engineer.
+      </p>
     </div>
     <div>
       <h3>Explore</h3>
@@ -50,7 +53,8 @@ const links = [
     </div>
     <div>
       <h3>Résumé</h3>
-      <a href="/resume">View résumé ↗</a>
+      <a href="/resume">View online</a>
+      <a href="/resume.pdf" download="Mohamed_Muaath_Rifath_Resume.pdf">Download PDF ↓</a>
     </div>
     <div>
       <h3>Connect</h3>
@@ -64,7 +68,7 @@ const links = [
         ))}
       </div>
       <p>
-        <a href="/contact">Say hello</a>
+        <Fragment set:html={'<!--email_off--><a href="mailto:hello@muaathrifath.me">hello@muaathrifath.me</a><!--/email_off-->'} />
       </p>
     </div>
     <div class="colophon">

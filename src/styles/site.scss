@@ -352,12 +352,14 @@ html.dark .end { background: var(--shade); }
 .end p {
   margin: 14px 0;
 }
-.end > div:nth-of-type(2) a {
+.end > div:is(:nth-of-type(2), :nth-of-type(3)) a {
   display: block;
   width: fit-content;
   padding: 3px 0;
 }
 .social {
+  // Align the first visible icon with the text while keeping its 44px target.
+  margin-inline-start: -12px;
   gap: clamp(2px, .5vw, 8px);
   a {
     display: grid;
@@ -754,7 +756,7 @@ html.dark .end { background: var(--shade); }
   align-items: start;
   gap: 6vw;
   border-top: 1px solid var(--line);
-  padding-block: 8vh 4vh;
+  padding-block: clamp(96px, 12vh, 160px);
 }
 .trackline i {
   position: absolute;
@@ -2062,7 +2064,7 @@ form #status {
   .selection {
     grid-template-columns: 32px minmax(0, 1fr);
     gap: 36px 16px;
-    padding-block: 64px 14px;
+    padding-block: 80px 64px;
   }
   .selection-intro {
     grid-column: 1 / -1;

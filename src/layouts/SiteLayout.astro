@@ -22,14 +22,14 @@ const PAGES: Record<string, PageMeta> = {
   '/': {
     bodyClass: 'home',
     title: 'Mohamed Muaath Rifath',
-    description: 'Mohamed Muaath Rifath, software engineer. Projects, experience, and writing.',
+    description: 'Muaath Rifath is a software engineer working on backend systems and web and mobile interfaces. Explore his projects, experience, and writing.',
     image: '/assets/share-home.jpg',
     imageAlt: 'Mohamed Muaath Rifath',
   },
   '/experience': {
     bodyClass: 'edition experience',
     title: 'Experience & Selected Work | Muaath Rifath',
-    description: 'Muaath Rifath’s work experience and open-source projects.',
+    description: 'How I built voice agents for ErlangLabs, mobile checkout for Rafoof, and therapy booking for Introspect Labs.',
     image: '/assets/share-experience.jpg',
     imageAlt: 'Experience and selected work by Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Experience', '/experience']],
@@ -37,7 +37,7 @@ const PAGES: Record<string, PageMeta> = {
   '/blogs': {
     bodyClass: 'edition ed-blog',
     title: 'Blog | Muaath Rifath',
-    description: 'Notes on the things I build and what I learn along the way.',
+    description: 'Engineering notes on how I design, run, and debug backend services.',
     image: '/assets/share-blogs.jpg',
     imageAlt: 'Engineering blog by Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Blog', '/blogs']],
@@ -45,7 +45,7 @@ const PAGES: Record<string, PageMeta> = {
   '/blogs/building-erlanglabs-on-open-source': {
     bodyClass: 'edition ed-story',
     title: 'Building ErlangLabs on Infrastructure I Can Own | Muaath Rifath',
-    description: 'How I built ErlangLabs so I could switch cloud providers without rewriting it.',
+    description: 'How I route calls, recover unfinished work, and move voice agents between servers at ErlangLabs.',
     image: '/assets/share-building-erlanglabs-on-open-source.jpg',
     imageAlt: 'Building ErlangLabs on Infrastructure I Can Own — Engineering article by Muaath Rifath.',
     type: 'article',
@@ -54,25 +54,17 @@ const PAGES: Record<string, PageMeta> = {
   '/resume': {
     bodyClass: 'edition cv',
     title: 'Résumé | Muaath Rifath',
-    description: 'Full-stack software engineer résumé covering experience, skills, selected projects, education, and certifications.',
+    description: 'My experience building backend services in Go, Python, and TypeScript. Read my résumé online or download a one-page PDF.',
     image: '/assets/share-resume.jpg',
     imageAlt: 'Résumé of Mohamed Muaath Rifath.',
     breadcrumb: [['Home', '/'], ['Résumé', '/resume']],
-  },
-  '/contact': {
-    bodyClass: 'edition ed-contact',
-    title: 'Contact | Muaath Rifath',
-    description: 'Send Muaath Rifath a note.',
-    image: '/assets/share-home.jpg',
-    imageAlt: 'Mohamed Muaath Rifath.',
-    breadcrumb: [['Home', '/'], ['Contact', '/contact']],
   },
 };
 
 const meta: PageMeta = PAGES[normalizedPath] ?? {
   bodyClass: '',
   title: 'Portfolio | Muaath Rifath',
-  description: 'Mohamed Muaath Rifath, software engineer. Projects, experience, and writing.',
+  description: 'Muaath Rifath is a software engineer working on backend systems and web and mobile interfaces. Explore his projects, experience, and writing.',
   image: '/assets/share-home.jpg',
   imageAlt: 'Mohamed Muaath Rifath',
 };

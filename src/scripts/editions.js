@@ -66,7 +66,7 @@ export default function mount(signal) {
     const framed = w < innerWidth * 0.8,
       u = Math.min(w, h),
       sea = h * 0.81,
-      flip = ["ed-website", "ed-contact", "ed-custom", "ed-missing"].includes(
+      flip = ["ed-website", "ed-custom", "ed-missing"].includes(
         page,
       );
     const [sun, mist, far, near, ink, white, water] = dark

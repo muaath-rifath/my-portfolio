@@ -365,7 +365,7 @@ import { prepare as preparePond } from "./opening-pond.js";
     "/experience": "M3 7h18v13H3z M8 7V4h8v3 M3 11q9 5 18 0 M12 12v3",
     "/blogs": "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
     "/resume": "M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h5",
-    "/contact": "M2 5h20v14H2z M2 6l10 8L22 6",
+    "mailto:": "M2 5h20v14H2z M2 6l10 8L22 6",
   };
   const glyph = (paths) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
   menu.innerHTML = glyph(`
@@ -373,7 +373,7 @@ import { prepare as preparePond } from "./opening-pond.js";
     <path class="menu-waves" d="M2 6q5-4 10 0t10 0M2 12q5-4 10 0t10 0M2 18q5-4 10 0t10 0"/>
     <path class="menu-close" d="M5 5l14 14M19 5 5 19"/>`);
   for (const link of nav.querySelectorAll("a")) {
-    const path = navIcons[link.pathname];
+    const path = navIcons[link.protocol] ?? navIcons[link.pathname];
     if (path) link.insertAdjacentHTML("afterbegin", glyph(`<path d="${path}"/>`));
     link.insertAdjacentHTML("beforeend", glyph(`
         <path class="nav-maple" fill="currentColor" stroke="none" d="M12 1l2 6 3-2-1 6 5-3-1 4 3 1-7 4 1 2-4-1v5h-2v-5l-4 1 1-2-7-4 3-1-1-4 5 3-1-6 3 2z"/>
@@ -480,41 +480,10 @@ import { prepare as preparePond } from "./opening-pond.js";
       .catch(error => console.error("Could not draw the background", error));
     if (body.dataset.opening === "waiting") openPage(body, scene, signal);
     if ($("[data-journey]")) journey(signal);
-    if ($("#inquiry")) mountContact(signal);
     mountScroll(signal);
   }
   document.addEventListener("astro:after-swap", mountPage);
   mountPage();
-
-  function mountContact(signal) {
-    const callingCode = new URL("/calling-code.js", window.location.origin).href;
-    import(/* @vite-ignore */ callingCode).then(({ default: mount }) => {
-      if (!signal.aborted) mount(signal);
-    });
-    const target = $("#verify");
-    const token = $("#turnstileToken");
-    if (!target?.dataset.sitekey) return;
-    function render() {
-      if (signal.aborted) return;
-      const widget = window.turnstile.render(target, {
-        sitekey: target.dataset.sitekey,
-        action: "contact",
-        callback: (value) => { token.value = value; },
-      });
-      signal.addEventListener("abort", () => window.turnstile.remove(widget));
-    }
-    if (window.turnstile) window.turnstile.ready(render);
-    else {
-      let script = document.querySelector("#turnstile-api");
-      if (!script) {
-        script = document.createElement("script");
-        script.id = "turnstile-api";
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        document.head.append(script);
-      }
-      script.addEventListener("load", render, { once: true, signal });
-    }
-  }
 
   function mountScroll(signal) {
     // Scenic layers move only in response to scroll. CSS handles the small ambient details.
