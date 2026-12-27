@@ -1076,6 +1076,11 @@ html.dark .end { background: var(--shade); }
 .experience-contact h2 {
   font-size: clamp(44px, 6.6vw, 100px);
 }
+.home-contact-cta p {
+  max-width: 48ch;
+  margin: 18px auto 0;
+  text-wrap: pretty;
+}
 .home-contact .lab-button {
   margin-top: 28px;
 }
